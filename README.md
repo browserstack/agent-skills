@@ -7,6 +7,7 @@ AI agent skills for BrowserStack products. Each skill teaches a coding agent (Cl
 | Product | Folder |
 | --- | --- |
 | App Automate | [`app-automate/`](app-automate/) |
+| Automate | [`automate/`](automate/) |
 
 Each product folder has its own README listing its skills and the exact prompts to use.
 
