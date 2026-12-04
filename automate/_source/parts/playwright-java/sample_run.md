@@ -9,7 +9,7 @@ every platform in `browserstack.yml` (desktop Chrome, Firefox and WebKit), in pa
 `-q`; if the output is long, read the `Tests run:` and `BUILD` lines. Warnings about the deprecated
 `LATEST` versions in the sample's `pom.xml`, and the SDK's "Both Selenium and Playwright detected"
 warning, are harmless. The sample test catches its own exceptions, so an `Exception: …` line in
-the output means the sample is out of date even when the sessions show `passed`: report it as in
+the output means a step of the sample failed, even when the sessions show `passed`: report it as in
 "When sessions failed".
 
 When you read the sample's `browserstack.yml` for the plan, look for a `browserName: Safari` on a

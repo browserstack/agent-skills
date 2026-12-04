@@ -48,3 +48,7 @@ An installed skill stays at the version it was downloaded at. To update, delete 
 - Add or change skills only inside your product's folder, and update that folder's README.
 - Each product folder has an owner in [`CODEOWNERS`](CODEOWNERS) who approves changes to it.
 - To add a new product, create `<product>/README.md`, add a row to the Products table above and a `CODEOWNERS` entry.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).

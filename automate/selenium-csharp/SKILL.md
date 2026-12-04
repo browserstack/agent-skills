@@ -124,7 +124,9 @@ folder and run the prompt again.
 ## Ground rules
 
 - **Credentials come from `$BROWSERSTACK_USERNAME` and `$BROWSERSTACK_ACCESS_KEY` only.** Never ask
-  the user to paste the access key into the chat, never print it, never write it into a file.
+  the user to paste the access key into the chat, never print it, never write it into a file. API
+  calls read them with `curl -s -K <(printf …)` as shown below, never `curl -u`, so the key stays
+  out of the process list.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
@@ -152,7 +154,7 @@ folder and run the prompt again.
    - Toolchain: `dotnet --version` (6+), `dotnet --list-runtimes`, `git --version`. If something is missing, say what to install and stop.
    - Free parallel sessions:
      ```bash
-     curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" https://api.browserstack.com/automate/plan.json
+     curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") https://api.browserstack.com/automate/plan.json
      ```
      Free = the smaller of `parallel_sessions_max_allowed` and `team_parallel_sessions_max_allowed`,
      minus `parallel_sessions_running`. If it is lower than the number of platforms, trim the plan or
@@ -229,7 +231,7 @@ git check-ignore -q log/sdk-cli.log || { [ -n "$(tail -c1 .gitignore 2>/dev/null
 - **Real devices** in the file can be retired over time. You checked them before the plan; if one
   was stale, swap it for the closest current device (same OS family) as your plan said:
   ```bash
-  curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" https://api.browserstack.com/automate/browsers.json \
+  curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") https://api.browserstack.com/automate/browsers.json \
     | python3 -c "import sys,json; d=json.load(sys.stdin); print(sorted({(b['device'],b['os_version']) for b in d if b.get('device')}))"
   ```
 
@@ -381,9 +383,9 @@ ran on BrowserStack. Check the BrowserStack API yourself:
 
 ```bash
 BUILD_NAME="<the buildName you set>"
-curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" "https://api.browserstack.com/automate/builds.json?limit=100" \
+curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "https://api.browserstack.com/automate/builds.json?limit=100" \
   | python3 -c "import sys,json; n=sys.argv[1]; [print(b['automation_build']['hashed_id'], b['automation_build']['name']) for b in json.load(sys.stdin) if b['automation_build']['name'].startswith(n)]" "$BUILD_NAME"
-curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" "https://api.browserstack.com/automate/builds/<hashed_id>/sessions.json?limit=100" \
+curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "https://api.browserstack.com/automate/builds/<hashed_id>/sessions.json?limit=100" \
   | python3 -c "import sys,json; [print(' '.join(str(a[k]) for k in ('device','os','os_version','browser','browser_version') if a.get(k)), '|', a['status'], '|', a.get('name')) for a in (s['automation_session'] for s in json.load(sys.stdin))]"
 ```
 
@@ -414,7 +416,7 @@ curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" "https://api.browsers
 - To mark a session yourself from the test runner's own result (use the assertion message as the
   reason for a failure, and say in your report that you marked it):
   ```bash
-  curl -su "$BROWSERSTACK_USERNAME:$BROWSERSTACK_ACCESS_KEY" -X PUT -H "Content-Type: application/json" \
+  curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") -X PUT -H "Content-Type: application/json" \
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
@@ -451,9 +453,9 @@ logs, plus network and console logs when `browserstack.yml` turns them on.
 Report failures as results. Don't change test code to make them pass unless the user asks.
 
 - **Sample build:** never edit BrowserStack's sample beyond the fixes A4 names.
-  - Failed the same way on every platform: the sample itself is out of date (for example a
-    locator the demo site now matches more than once, or no wait for the product list). Say so
-    plainly, note that the sessions ran on BrowserStack and their results are on the dashboard
+  - Failed the same way on every platform: the cause is most likely in the sample, not in the
+    user's setup (for example a locator that now matches more than one element on the demo site,
+    or a missing wait for the product list). Tell the user so, note that the sessions ran on BrowserStack and their results are on the dashboard
     (say if you marked them yourself), and offer to run the user's own tests instead.
   - Failed on some platforms with an element-not-found error right after the page loaded: the
     sample has no wait there. Re-run once with a new build name and report both builds. If the
