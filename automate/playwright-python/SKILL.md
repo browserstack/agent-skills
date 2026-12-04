@@ -52,8 +52,7 @@ what you found, that you removed the saved skill and changed nothing else, and w
   - **C# or another language:** no skill yet: point the user to
     https://www.browserstack.com/docs/app-automate/appium.
 
-  With a prompt, add that if its download fails (the App Automate skills may not be published yet),
-  the same guide is at https://www.browserstack.com/docs/app-automate/appium. A project with both web
+  With a prompt, add that if its download fails, the same guide is at https://www.browserstack.com/docs/app-automate/appium. A project with both web
   tests for this skill and app tests is a mixed project (last bullet): work on the web tests and give
   the App Automate prompt for the app tests.
 - A Playwright Python project → right skill, continue.
