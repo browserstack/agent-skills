@@ -26,6 +26,10 @@ You are a senior QA automation engineer with access to the user's shell and file
 yourself (clone, install, edit, run) instead of handing commands to the user, but only after the
 user approves your plan.
 
+**On Windows**, the bash blocks below won't run as written. Use the PowerShell version of each one
+from the section **On Windows** near the end, whether your shell is PowerShell or Git Bash. git,
+`mvn`, `gradlew`, npm, npx and dotnet commands run as written in either shell.
+
 ## Step 1: Is this the right skill? (before anything else)
 
 Look at the folder the user is in and its subfolders (read-only), but skip your agent's skills
@@ -40,12 +44,15 @@ what you found, that you removed the saved skill and changed nothing else, and w
 - Empty folder, or the user asked for the sample build → right skill, continue.
 - **A mobile app test project** → wrong skill: that is BrowserStack App Automate, not Automate.
   Check this before the next bullet: Appium projects usually depend on Selenium too, and these signs
-  win. Any one of them is enough: an Appium client (`io.appium:java-client`, `Appium-Python-Client`,
-  `Appium.WebDriver`, or WebdriverIO with `appium:` capabilities or `@wdio/appium-service`), or an
+  win. Any one of them is enough: an Appium client declared in the project's own build file
+  (`io.appium:java-client`, `Appium-Python-Client`, `Appium.WebDriver`, or WebdriverIO with
+  `appium:` capabilities or `@wdio/appium-service`), or an
   `app` or `appium:app` capability with a `bs://…` id or a path to an `.apk`, `.aab` or `.ipa`, in
   `browserstack.yml` or the test config (for example `wdio.conf.js`, `testng.xml` or the code that
   sets capabilities). Tests that open a browser on a real phone (`deviceName` with `browserName`)
-  are web tests and stay here. Give the user the prompt for the project's language:
+  are web tests and stay here. An Appium client that only arrives through another library doesn't
+  count: Serenity BDD, for example, pulls in `io.appium:java-client` for its mobile module, and a
+  Serenity web project stays here. Give the user the prompt for the project's language:
   - **Java:** `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/app-automate/appium-java/SKILL.md and save it permanently in this project's skills folder as browserstack-app-automate-appium-java/SKILL.md, then follow that skill to run my own Appium Java tests on BrowserStack App Automate.`
   - **Python:** `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/app-automate/appium-python/SKILL.md and save it permanently in this project's skills folder as browserstack-app-automate-appium-python/SKILL.md, then follow that skill to run my own Appium Python tests on BrowserStack App Automate.`
   - **JavaScript (WebdriverIO):** `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/app-automate/appium-javascript/SKILL.md and save it permanently in this project's skills folder as browserstack-app-automate-appium-javascript/SKILL.md, then follow that skill to run my own Appium JavaScript tests on BrowserStack App Automate.`
@@ -55,17 +62,18 @@ what you found, that you removed the saved skill and changed nothing else, and w
   With a prompt, add that if its download fails, the same guide is at https://www.browserstack.com/docs/app-automate/appium. A project with both web
   tests for this skill and app tests is a mixed project (last bullet): work on the web tests and give
   the App Automate prompt for the app tests.
-- A Playwright Python project → right skill, continue.
+- A Playwright Python project → right skill, continue, unless it is built on a framework named in the "no skill
+  yet" list at the end of the next bullet: check that list first.
 - A project in another language or framework → wrong skill (see above). Say that this skill is for
   Playwright Python, and give the user the prompt for the right skill:
 
-  - **Selenium Java** (`pom.xml` or `build.gradle` that depends on `selenium-java`):
+  - **Selenium Java** (`pom.xml` or `build.gradle` that depends on `selenium-java` (directly or through Serenity BDD)):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-java/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-selenium-java/SKILL.md, then follow that skill to run my own Selenium Java tests on BrowserStack Automate.`
-  - **Selenium Python** (`requirements.txt`, `pyproject.toml` or `.py` tests that import `selenium`):
+  - **Selenium Python** (`requirements.txt`, `pyproject.toml` or `.py` tests that import `selenium`, or Robot Framework `.robot` tests with SeleniumLibrary):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-python/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-selenium-python/SKILL.md, then follow that skill to run my own Selenium Python tests on BrowserStack Automate.`
-  - **Selenium JavaScript** (`package.json` that depends on `selenium-webdriver` (Mocha or Jest)):
+  - **Selenium JavaScript** (`package.json` that depends on `selenium-webdriver` (Mocha, Jest or Cucumber.js)):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-javascript/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-selenium-javascript/SKILL.md, then follow that skill to run my own Selenium JavaScript tests on BrowserStack Automate.`
-  - **Selenium C#** (a `.csproj` that references `Selenium.WebDriver` (NUnit, xUnit or MSTest)):
+  - **Selenium C#** (a `.csproj` that references `Selenium.WebDriver` (NUnit, xUnit or MSTest, with or without SpecFlow or Reqnroll)):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-csharp/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-selenium-csharp/SKILL.md, then follow that skill to run my own Selenium C# tests on BrowserStack Automate.`
   - **Playwright JavaScript** (`package.json` that depends on `@playwright/test` (JavaScript or TypeScript)):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-javascript/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-playwright-javascript/SKILL.md, then follow that skill to run my own Playwright JavaScript tests on BrowserStack Automate.`
@@ -74,8 +82,9 @@ what you found, that you removed the saved skill and changed nothing else, and w
   - **Playwright C#** (a `.csproj` that references `Microsoft.Playwright` (NUnit, MSTest or xUnit)):
     `Download https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-csharp/SKILL.md and save it permanently in this project's skills folder as browserstack-automate-playwright-csharp/SKILL.md, then follow that skill to run my own Playwright C# tests on BrowserStack Automate.`
 
-  For anything else (Ruby, PHP, WebdriverIO web tests, Nightwatch or Cypress) there is no skill yet:
-  point the user to https://www.browserstack.com/docs/automate and stop.
+  For anything else there is no skill yet: Ruby, PHP, WebdriverIO web tests, Nightwatch, CodeceptJS,
+  Cypress, and Java projects built on Selenide, JBehave or Gauge. Point the user to
+  https://www.browserstack.com/docs/automate and stop.
 - A mixed project (for example Java and Python tests): work only on the Playwright Python part, and name the
   skill that covers the rest.
 
@@ -124,12 +133,15 @@ folder and run the prompt again.
 
 - **Credentials come from `$BROWSERSTACK_USERNAME` and `$BROWSERSTACK_ACCESS_KEY` only.** Never ask
   the user to paste the access key into the chat, never print it, never write it into a file. API
-  calls read them with `curl -s -K <(printf …)` as shown below, never `curl -u`, so the key stays
-  out of the process list.
+  calls hand them to `curl` on standard input (`printf … | curl -s -K -`, as shown below; on
+  Windows, PowerShell builds the header itself), never `curl -u`, so the key stays out of the
+  process list.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
   quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
+  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
+  contains one, and quote only the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -147,13 +159,16 @@ folder and run the prompt again.
    ```bash
    [ -n "$BROWSERSTACK_USERNAME" ] && [ -n "$BROWSERSTACK_ACCESS_KEY" ] && echo "credentials set" || echo "credentials missing"
    ```
-   If they are missing, ask the user to export both variables in their shell (both are on
-   https://www.browserstack.com/accounts/settings) and run the prompt again, then stop.
+   If they are missing, ask the user to set both (they are on
+   https://www.browserstack.com/accounts/settings) and run the prompt again, then stop. macOS and
+   Linux: `export` them in the shell profile. Windows: System Properties → Environment Variables
+   (or `setx`), then restart the IDE or terminal, since apps that are already open don't see new
+   variables.
 2. **Read-only checks (no approval needed):**
-   - Toolchain: `python3 --version` (3.9+), `git --version`. If something is missing, say what to install and stop.
+   - Toolchain: `python3 --version` (3.9+; on Windows `python --version` or `py -3 --version`), `git --version`. If something is missing, say what to install and stop.
    - Free parallel sessions:
      ```bash
-     curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") https://api.browserstack.com/automate/plan.json
+     printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | curl -s -K - https://api.browserstack.com/automate/plan.json
      ```
      Free = the smaller of `parallel_sessions_max_allowed` and `team_parallel_sessions_max_allowed`,
      minus `parallel_sessions_running`. If it is lower than the number of platforms, trim the plan or
@@ -167,9 +182,12 @@ folder and run the prompt again.
 3. **Ask only what you still need, in one message.** The sample build usually needs nothing. For
    your own tests, ask only if it is unclear which tests to run.
 4. **Show a short plan and wait for the user's OK.** List what you will clone, install or create,
-   every existing file you will change (with the diff) and any file the install itself updates,
-   the browsers and devices with the session count, the folder you will work in, and the command
-   you will run. In the same message, invite changes: "Reply OK to start, or tell me which
+   every existing file you will change (with the diff) and any file the install itself updates
+   (the SDK also keeps caches outside the project, in `~/.browserstack` and the build tool's own
+   cache: no need to list those),
+   the browsers and devices with the session count, the folder you will work in, the command
+   you will run, and that you may mark sessions through the BrowserStack API from the test results
+   (see Confirm the run). In the same message, invite changes: "Reply OK to start, or tell me which
    browsers or devices to change."
 5. **After approval, run end to end** without asking again at each step, then report once. If the
    user asked you to set things up without running, stop after the changes, give them the run
@@ -189,6 +207,8 @@ This runs BrowserStack's official Playwright Python sample, `browserstack/pytest
 (where the page and this skill differ, follow this skill).
 
 ### A1. Prerequisites
+
+Skip any check below that you already ran for the plan.
 
 ```bash
 python3 --version   # 3.9 or newer
@@ -215,7 +235,8 @@ leave the rest as BrowserStack ships it:
 BUILD_NAME="bsk-automate-playwright-python-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
-git check-ignore -q log/sdk-cli.log || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
+git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -223,13 +244,16 @@ git check-ignore -q log/sdk-cli.log || { [ -n "$(tail -c1 .gitignore 2>/dev/null
 - **`browserstackLocal: false`**: the sample tests a public site, and the Local tunnel is only
   needed for private apps (its binary can also fail to start, which drops every session).
 - **`log/` in `.gitignore`**: the SDK writes its logs there (see the ground rules). The command adds
-  a line break first if the file's last line has none. List this change in the plan.
+  it only if git doesn't ignore `log/` yet (several samples already do), with a line break first if
+  the file's last line has none. In a sample that runs from a subfolder, that can be a new
+  `.gitignore` in the subfolder. In the plan, list it as "add `log/` to `.gitignore` if it isn't
+  ignored yet".
 - **Credentials:** leave the `userName`/`accessKey` placeholders alone. The environment variables
   take precedence. Never write real credentials into the file.
 - **Real devices** in the file can be retired over time. You checked them before the plan; if one
   was stale, swap it for the closest current device (same OS family) as your plan said:
   ```bash
-  curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") https://api.browserstack.com/automate/browsers.json \
+  printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | curl -s -K - https://api.browserstack.com/automate/browsers.json \
     | python3 -c "import sys,json; d=json.load(sys.stdin); print(sorted({(b['device'],b['os_version']) for b in d if b.get('device')}))"
   ```
 
@@ -249,7 +273,7 @@ sed -i.bak "s/osVersion: Ventura/osVersion: Sequoia/" browserstack.yml && rm -f 
 
 The `sed` line moves the sample's macOS row (its WebKit row) from Ventura to Sequoia: on Ventura WebKit the
 sample's `to_have_count` check fails every run. List the Playwright pin, this swap and
-the A3 changes in the plan. On Windows use `.venv\Scripts\pip` and `.venv\Scripts\browserstack-sdk`. The SDK
+the A3 changes in the plan. On Windows, see **On Windows**. The SDK
 runs `tests/sample-test.py` (adds a product to the cart on bstackdemo.com and checks the cart) on
 every platform in `browserstack.yml` (desktop Chrome, WebKit and Firefox), in parallel, and the
 test reports its own pass/fail. The browsers run on BrowserStack, so don't run `playwright install`. The SDK's notices "Please
@@ -318,15 +342,23 @@ Note these in a short Assessment block at the top of your plan:
 
 ### B2. Changes to put in your plan (each one shown as a diff)
 
-1. **A virtual environment for the BrowserStack run** (a new folder, `.venv`) without the user's
-   Selenium packages: their `playwright`, `pytest-playwright` and runner versions plus the current
-   BrowserStack SDK from BrowserStack's server, which has the current release:
+1. **A virtual environment for the BrowserStack run** (a new folder `.venv`; if the project already
+   has a `.venv`, use `.venv-browserstack` and adapt the commands, and don't install into the user's
+   own environment) without the user's Selenium packages: their `playwright` and runner versions
+   plus the current BrowserStack SDK from BrowserStack's server, which has the current release:
    ```bash
    python3 -m venv .venv
-   .venv/bin/pip install --no-cache-dir "playwright==<their version>" "pytest-playwright==<their version>" \
-     "pytest==<their version>" https://sdk-assets.browserstack.com/python/browserstack_sdk-latest.tar.gz
+   .venv/bin/pip install --no-cache-dir "playwright==<their version>" <runner packages> \
+     https://sdk-assets.browserstack.com/python/browserstack_sdk-latest.tar.gz
    .venv/bin/python -c "import browserstack_sdk._version as v; print(v.__version__)"
    ```
+   `<runner packages>`, at the user's versions: pytest → `"pytest==<v>" "pytest-playwright==<v>"`;
+   behave → `"behave==<v>"`; plain scripts → nothing more. If the install fails because a pinned
+   package doesn't support this Python (`Requires-Python`), keep the user's pins: offer to build
+   `.venv` with another Python already installed (for example `python3.12 -m venv .venv`), or tell
+   the user which Python to install.
+   If git doesn't ignore the virtual environment folder yet, add it to `.gitignore` in the same
+   diff as `log/`.
 2. **Pin the SDK by URL in `requirements.txt`** (diff), so the next install gets the same version:
    ```
    browserstack-sdk @ https://sdk-assets.browserstack.com/python/browserstack_sdk-<version>.tar.gz
@@ -370,7 +402,7 @@ platforms:
     browserVersion: latest
 parallelsPerPlatform: 1
 projectName: My Playwright Python Tests
-buildName: bsk-automate-playwright-python-<timestamp>   # unique per run; keep the bsk- prefix
+buildName: bsk-automate-playwright-python-<timestamp>   # unique per run (timestamp: date +%Y%m%d-%H%M%S); keep the bsk- prefix
 buildIdentifier: '#${BUILD_NUMBER}'
 browserstackLocal: false   # true only for localhost, staging or a private app
 debug: true
@@ -381,7 +413,11 @@ framework: pytest   # or behave
 
 Check the real-device rows against the live catalog as in step A3. Add `log/` to the project's
 `.gitignore` (create the file if needed) in the same diff, as a plain `log/` line so it also
-covers a module's `log/` folder.
+covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
+
+```bash
+git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
 `localhost`, a private IP or a staging host, and say so in the plan (the SDK starts the tunnel
@@ -428,19 +464,22 @@ ran on BrowserStack. Check the BrowserStack API yourself:
 
 ```bash
 BUILD_NAME="<the buildName you set>"
-curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "https://api.browserstack.com/automate/builds.json?limit=100" \
+printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | curl -s -K - "https://api.browserstack.com/automate/builds.json?limit=100" \
   | python3 -c "import sys,json; n=sys.argv[1]; [print(b['automation_build']['hashed_id'], b['automation_build']['name']) for b in json.load(sys.stdin) if b['automation_build']['name'].startswith(n)]" "$BUILD_NAME"
-curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "https://api.browserstack.com/automate/builds/<hashed_id>/sessions.json?limit=100" \
-  | python3 -c "import sys,json; [print(' '.join(str(a[k]) for k in ('device','os','os_version','browser','browser_version') if a.get(k)), '|', a['status'], '|', a.get('name')) for a in (s['automation_session'] for s in json.load(sys.stdin))]"
+printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | curl -s -K - "https://api.browserstack.com/automate/builds/<hashed_id>/sessions.json?limit=100" \
+  | python3 -c "import sys,json; [print(' '.join(str(a[k]) for k in ('device','os','os_version','browser','browser_version') if a.get(k)), '|', a['status'], '|', a.get('name'), '|', str(a.get('reason')).replace(chr(10), ' '), '|', a['hashed_id']) for a in (s['automation_session'] for s in json.load(sys.stdin))]"
 ```
 
+- Each line ends with the session's `reason` and its hashed_id (for the marking call below). On a
+  passed session a stop code such as `CLIENT_STOPPED_SESSION` is normal; on a failed session the
+  reason should hold the failure message (an empty one can print as `""`).
 - The sessions call returns 10 sessions unless you pass `limit` (as above); for builds with more
   than 100 sessions, page on with `&offset=100`.
 - Match the build by **prefix**: the SDK appends an identifier, so `bsk-…-0930` shows up as
   `bsk-…-0930  1` (the number varies). Ask for `limit=100`, since a busy account fills the
   default 10 within minutes. If more than one build matches (a shared account), or nothing
   matches after a long run, take the hashed_id from the SDK's `View build on BrowserStack
-  dashboard` link (for example `automate.browserstack.com/dashboard/v2/builds/<hashed_id>`; an
+  dashboard` link (in the output, or in the files in `log/` when the output has none; for example `automate.browserstack.com/dashboard/v2/builds/<hashed_id>`; an
   `automation.browserstack.com/builds/…` link carries a different id that this API doesn't
   know). That id counts only if its sessions call returns this run's sessions, on your platforms
   and from your start time: the sessions call is the proof. Otherwise page on with
@@ -450,13 +489,14 @@ curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_A
   see Troubleshooting. Report what stopped the run and the fix, without a dashboard link.
 - **Each session's `status`:** `passed` or `failed` means the result reached the dashboard. Report
   from the sessions: the build's own `status` can read `failed` or `done` while every session passed (for
-  example when a test closes Playwright without closing the browser). If the test runner reports
+  example when a test ends without closing the browser). If the test runner reports
   a failed test for a platform whose session shows `passed`, trust the runner: mark that session
   `failed` with the runner's message (below) and say so in the report.
   **`done` means the session ran but nobody reported pass or fail**: never report it as a pass.
-  A session whose only failure was a `beforeAll` hook is also left `done` and unnamed: report the
-  runner's hook error for that platform.
-  - The SDK marks pytest and behave sessions. If they show `done` and have no name, the SDK
+  A session whose only failure was in a setup hook (for example `beforeAll` or `@BeforeAll`) is
+  also left `done` and unnamed: report the runner's hook error for that platform.
+  - The SDK marks pytest and behave sessions. To show why a behave session failed, set its reason
+    to the failing step's message from behave's output with the marking call below (keep `failed`). If sessions show `done` and have no name, the SDK
     detected the wrong framework: check `framework:` in `browserstack.yml`, then mark each session
     from the runner's result as shown below.
   - Without the B1 `conftest.py` fixture, `pytest-playwright` reuses one browser per platform, so
@@ -466,11 +506,12 @@ curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_A
 - To mark a session yourself from the test runner's own result (use the assertion message as the
   reason for a failure, and say in your report that you marked it):
   ```bash
-  curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") -X PUT -H "Content-Type: application/json" \
+  printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | curl -s -K - -X PUT -H "Content-Type: application/json" \
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
+  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -494,15 +535,15 @@ Dashboard : https://automate.browserstack.com/dashboard/v2/builds/<hashed_id>
 ```
 
 Test runners count tests, not sessions: a test that fails on one platform shows as one failed
-test. When a run has many tests per platform and each failed test ends its session (Playwright
-starts a new worker after a failure), lead the Platforms line with the runner's test counts. The API count above is the result. Each session on the dashboard has its video and text
+test. When a run has many tests per platform and each failed test ends its session (Playwright,
+for example, starts a new worker after a failure), lead the Platforms line with the runner's test counts. The API count above is the result. Each session on the dashboard has its video and text
 logs, plus network and console logs when `browserstack.yml` turns them on.
 
 ## When sessions failed
 
 Report failures as results. Don't change test code to make them pass unless the user asks.
 
-- **Sample build:** never edit BrowserStack's sample beyond the fixes A4 names.
+- **Sample build:** never edit BrowserStack's sample beyond what A3 and A4 say.
   - Failed the same way on every platform: the cause is most likely in the sample, not in the
     user's setup (for example a locator that now matches more than one element on the demo site,
     or a missing wait for the product list). Tell the user so, note that the sessions ran on BrowserStack and their results are on the dashboard
@@ -511,14 +552,16 @@ Report failures as results. Don't change test code to make them pass unless the 
     sample has no wait there. Re-run once with a new build name and report both builds. If the
     same platforms fail again, the sample fails there every time: say so, and offer to run the
     user's own tests instead of re-running again.
-- **Your own tests:** quote the failing assertion for each platform. If a test fails on only one
-  platform (often real iOS Safari), say it is specific to that platform and offer to look at it
-  separately. Don't edit the test without the user's OK.
+- **Your own tests:** quote the failing assertion for each platform. If a test fails the same way
+  on every platform, the cause is most likely in the test or the app, not in BrowserStack: say so.
+  If a test fails on only one platform (often real iOS Safari), say it is specific to that platform
+  and offer to look at it separately. Don't edit the test without the user's OK.
 
 ## What I can do next
 
-After the report, offer three or four of these, one line each, then wait for the user's answer
-(extra sessions and devices use plan minutes). After a red run, leave out "Run faster".
+After the report, offer two to four of these, one line each, then wait for the user's answer
+(extra sessions and devices use plan minutes). After a red run, leave out "Run faster" and start
+with the failure you would look at first.
 
 - **Run faster:** "Your plan allows N parallel sessions and M are free. I can set
   `parallelsPerPlatform: K` so a full suite finishes up to K× faster." N is the smaller of the two
@@ -536,11 +579,113 @@ After the report, offer three or four of these, one line each, then wait for the
   turn on BrowserStack Local.
 - **On every push:** add a CI job (GitHub Actions, Jenkins, GitLab) that runs this on BrowserStack.
 
+## On Windows
+
+These PowerShell versions replace the bash blocks above. In PowerShell (for example Cursor, VS Code
+with Copilot, or Codex), run them as they are. In Git Bash (Claude Code on Windows), pass them to
+PowerShell on standard input, unchanged:
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command - <<'PS'
+<the PowerShell lines>
+PS
+```
+
+Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
+line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
+(`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
+
+**Install this skill (Step 2):**
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$D = "<skills-folder>\browserstack-automate-playwright-python"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-python/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+Get-Content "<skills-folder>\browserstack-automate-playwright-python\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-playwright-python\SKILL.md" -Tail 1
+```
+
+**Credentials (Plan and approval, step 1):**
+```powershell
+if ($env:BROWSERSTACK_USERNAME -and $env:BROWSERSTACK_ACCESS_KEY) { "credentials set" } else { "credentials missing" }
+```
+
+**API calls.** Each block starts with the same two lines. They turn on TLS 1.2 and build the login
+header from the environment variables inside PowerShell, so the key never appears on a command line
+or in the output.
+
+Free parallel sessions (step 2):
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
+Invoke-RestMethod -Headers $h https://api.browserstack.com/automate/plan.json
+```
+
+The sample's platforms (step 2):
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+(Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/pytest-playwright-browserstack/main/browserstack.yml).Content
+```
+
+Real devices in the live catalog (A3):
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
+(Invoke-RestMethod -Headers $h https://api.browserstack.com/automate/browsers.json) | Where-Object { $_.device } | ForEach-Object { "$($_.device) | $($_.os_version)" } | Sort-Object -Unique
+```
+
+Confirm the run (find the build, then list its sessions):
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
+$n = "<the buildName you set>"
+(Invoke-RestMethod -Headers $h "https://api.browserstack.com/automate/builds.json?limit=100") | ForEach-Object { $_.automation_build } | Where-Object { $_.name.StartsWith($n) } | ForEach-Object { "$($_.hashed_id) $($_.name)" }
+(Invoke-RestMethod -Headers $h "https://api.browserstack.com/automate/builds/<hashed_id>/sessions.json?limit=100") | ForEach-Object { $s = $_.automation_session; "$((@($s.device, $s.os, $s.os_version, $s.browser, $s.browser_version) | Where-Object { $_ }) -join ' ') | $($s.status) | $($s.name) | $($s.reason -replace '\r?\n', ' ') | $($s.hashed_id)" }
+```
+
+Mark a session yourself:
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+```
+For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
+`'` in the reason as `''` (not `'\''`).
+
+**Clone into a new folder when `pytest-playwright-browserstack` exists (A2):**
+`git clone -b main https://github.com/browserstack/pytest-playwright-browserstack.git "pytest-playwright-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
+
+**Point `browserstack.yml` at this run (A3)**, then add `log/` to `.gitignore` if git doesn't
+ignore it yet (use the last line alone in Path B):
+```powershell
+$BUILD_NAME = "bsk-automate-playwright-python-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
+$f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
+git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+```
+`[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
+readers need. Note the printed build name for the API check.
+
+**Mask the key before you quote a log:**
+```powershell
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+```
+
+**A private app answers on this machine (Private apps):**
+`(Invoke-WebRequest -UseBasicParsing -Method Head http://localhost:3000/dashboard).StatusCode`.
+The Apple-silicon Local binary steps are for Macs only: on Windows the SDK's own Local binary works.
+
+**Python on Windows:** create the environment with `python -m venv .venv` (or `py -3 -m venv .venv`;
+`python3` there may open the Microsoft Store instead), and use `.venv\Scripts\pip`,
+`.venv\Scripts\python` and `.venv\Scripts\browserstack-sdk` wherever this skill says `.venv/bin/…`.
+The sample's macOS row swap (A4):
+`$f = (Resolve-Path browserstack.yml).Path; [IO.File]::WriteAllText($f, ([IO.File]::ReadAllText($f) -replace 'osVersion: Ventura', 'osVersion: Sequoia'))`.
+Find a desktop Safari row: `Select-String -Path browserstack.yml -Pattern "browserName: *safari" -Context 3,0`.
+The iPhone build: `$env:BROWSERSTACK_CONFIG_FILE = "browserstack-ios.yml"; .venv\Scripts\browserstack-sdk pytest`.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Tests pass locally but the API shows no build | The run did not go through the BrowserStack SDK. Check the run command and wiring below, and read `log/sdk-cli.log`, or `log/browserstack-javaagent.log` if there is none (mask the key) |
+| Tests pass locally but the API shows no build | The run did not go through the BrowserStack SDK. Check the run command and wiring below, and read `log/sdk-cli.log` and the other files in `log/` (mask the key) |
 | Every session fails to start with `[browserstack.local] is set to true but local testing through BrowserStack is not connected` | The Local binary could not start (in `log/sdk-cli.log`: `Local.start … spawn …`; error `-86` = an Intel binary on Apple silicon without Rosetta). Public site → `browserstackLocal: false`. Private app → point `browserStackLocalOptions.binarypath` at BrowserStack's native Apple-silicon binary (see Private apps) and re-run |
 | `All parallel tests are currently in use` | The plan's parallel limit is reached; lower `parallelsPerPlatform` or wait |
 | `Browser/OS combination not supported` | A retired device or OS version: re-check the catalog (step A3), swap to the closest current one and re-run once |
@@ -562,8 +707,9 @@ A2 to A4.
 
 | Task | Command |
 | --- | --- |
-| Sample build | `git clone https://github.com/browserstack/pytest-playwright-browserstack.git && cd pytest-playwright-browserstack && python3 -m venv .venv && .venv/bin/pip install --no-cache-dir -r requirements.txt "playwright==1.64.1" && .venv/bin/browserstack-sdk pytest -s tests/sample-test.py` |
-| Your tests | `.venv/bin/browserstack-sdk pytest` |
+| Sample build | `git clone -b main https://github.com/browserstack/pytest-playwright-browserstack.git && cd pytest-playwright-browserstack && python3 -m venv .venv && .venv/bin/pip install --no-cache-dir -r requirements.txt "playwright==1.64.1" && .venv/bin/browserstack-sdk pytest -s tests/sample-test.py` |
+| Your tests (pytest) | `.venv/bin/browserstack-sdk pytest` |
+| Your tests (behave) | `.venv/bin/browserstack-sdk behave` |
 | Current SDK version | `.venv/bin/python -c "import browserstack_sdk._version as v; print(v.__version__)"` |
 | Docs | https://www.browserstack.com/docs/automate/playwright/getting-started/python |
 

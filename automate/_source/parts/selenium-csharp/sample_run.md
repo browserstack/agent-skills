@@ -1,3 +1,6 @@
+Run one `dotnet test` at a time on a machine: two .NET SDK runs share working files
+(Troubleshooting).
+
 The sample project targets several .NET versions (`net6.0` to `net10.0`), so run it on the newest
 one installed (from `dotnet --list-runtimes`), for example `net10.0`:
 
