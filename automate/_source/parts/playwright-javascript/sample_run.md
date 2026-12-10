@@ -23,9 +23,12 @@ npm run sample-test
 one test (open the-internet.herokuapp.com, tick and untick two checkboxes, pick an option from the
 dropdown) on every platform in `browserstack.yml` (desktop Chrome, WebKit and Firefox), one session
 each. `npm install` also updates the tracked `package-lock.json`, and its `postinstall` step updates
-the SDK to the latest version: list both in the plan. These lines are harmless: "Uh-oh! We
-detected some issues … SDK-GEN-004" about `GLOBAL_AGENT_HTTP_PROXY` or `GLOBAL_AGENT_NO_PROXY`, and
-`[UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental` (even when printed as an `error:` line).
+the SDK to the latest version: list both in the plan (`package-lock.json` is tracked even though
+the sample's `.gitignore` lists it). These lines are harmless: "Uh-oh! We
+detected some issues … SDK-GEN-004" about `GLOBAL_AGENT_HTTP_PROXY` or `GLOBAL_AGENT_NO_PROXY`,
+`[UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental` (even when printed as an `error:` line),
+Accessibility warnings that it runs "only on Chrome" or "Not a valid Accessibility Automation
+session", and npm's audit and deprecation notices.
 
 This repo's `tra` branch is a demo of BrowserStack's test reporting whose tests fail on purpose;
 this skill runs `main`, whose one test passes once the locator is fixed.

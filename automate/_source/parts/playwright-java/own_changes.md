@@ -11,7 +11,9 @@
    ```
 2. **Attach the SDK as a `-javaagent`**, exactly once:
    - **Maven:** add `maven-dependency-plugin` (goal `properties`, which exposes the jar path) and the
-     agent on surefire. If the project already has an `argLine`, keep it and append:
+     agent on surefire. Put the `<argLine>` in the project's existing surefire plugin (inside its
+     `<configuration>`, or a new one there), never in a second surefire block. If the project already
+     has an `argLine`, keep it and append:
      ```xml
      <plugin>
        <groupId>org.apache.maven.plugins</groupId>

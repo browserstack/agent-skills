@@ -1,3 +1,6 @@
+Run one `dotnet test` at a time on a machine: two .NET SDK runs share working files
+(Troubleshooting).
+
 Build first: the SDK hooks into the test assembly at build time.
 
 ```bash

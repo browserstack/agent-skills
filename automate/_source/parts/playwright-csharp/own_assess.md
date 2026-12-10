@@ -2,8 +2,10 @@ Note these in a short Assessment block at the top of your plan:
 
 - **Project:** the test `.csproj` (and the solution, if any), its `TargetFramework(s)`, and the test
   framework: NUnit, MSTest or xUnit.
-- **Playwright version:** `Microsoft.Playwright` (and `Microsoft.Playwright.NUnit` or `.MSTest`);
-  keep the user's version.
+- **Playwright version:** `Microsoft.Playwright` (and `Microsoft.Playwright.NUnit`, `.MSTest` or `.Xunit`);
+  keep the user's version, except on Windows with Playwright 1.65 or newer (a floating `*`
+  included): propose pinning these packages to 1.64.1 and say why (with 1.65, runs on
+  Windows don't connect and every session times out; macOS runs are fine).
 - **How the browser is created:** a `PageTest`/`BrowserTest` base class, or
   `Playwright.CreateAsync()` with `Chromium`/`Firefox`/`Webkit.LaunchAsync()`, is routed by the SDK
   to the platforms in `browserstack.yml`; confirm on the API after the run. `ExecutablePath`,

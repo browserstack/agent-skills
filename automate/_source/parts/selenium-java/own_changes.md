@@ -11,7 +11,10 @@
    ```
 2. **Attach the SDK as a `-javaagent`**, exactly once:
    - **Maven:** add `maven-dependency-plugin` (goal `properties`, which exposes the jar path) and the
-     agent on surefire. If the project already has an `argLine`, keep it and append:
+     agent on surefire. Put the `<argLine>` in the project's existing surefire plugin, never in a
+     second surefire block: inside its `<configuration>` if it has one (for example with
+     `<suiteXmlFiles>` for `testng.xml`), otherwise in a new `<configuration>` there. If the project
+     already has an `argLine`, keep it and append:
      ```xml
      <plugin>
        <groupId>org.apache.maven.plugins</groupId>
@@ -82,6 +85,10 @@
      JVM instead of surefire (`<executable>java</executable>`, `<classpathScope>test</classpathScope>`,
      arguments `-javaagent:${com.browserstack:browserstack-java-sdk:jar}`, `-classpath`, `<classpath/>`,
      `${exec.mainClass}`) and run `mvn test-compile exec:exec`.
+   - **Maven with JUnit 4:** set `framework: junit4` in `browserstack.yml` (uncomment that line of the
+     yml below). The SDK detects TestNG
+     and Cucumber-TestNG under Maven by itself, but not plain JUnit 4: without this line it leaves
+     every session `done` and unnamed.
    - Never also run through `browserstack-sdk mvn test`: attaching the agent twice fails with
      "agent already loaded".
 3. **Selenium 3 → 4** (only for 3.x): bump `selenium-java` to the current 4.x (the `<release>` in
@@ -91,7 +98,8 @@
    `new WebDriverWait(driver, Duration.ofSeconds(20))`; `TimeUnit` timeouts → the `Duration`
    versions; `findElementById("x")` → `findElement(By.id("x"))`; `DesiredCapabilities.chrome()` →
    `new ChromeOptions()`.
-4. **Pass/fail on the dashboard for plain JUnit 5** (Maven and the Gradle task alike). The SDK
+4. **Pass/fail on the dashboard for plain JUnit 5** (Maven and the Gradle task alike; not for
+   Serenity BDD, whose sessions come back named and marked without it). The SDK
    leaves plain JUnit 5 sessions `done`
    (grey, no name), so add this to each test class that will run, or once in a shared base class
    (Java 8 compatible; imports: `org.junit.jupiter.api.extension.AfterTestExecutionCallback`,
@@ -133,8 +141,9 @@
        } catch (Exception ignored) { }
        driver.quit();
    }
-   ``` If the user declines code edits, run
-   anyway and mark the sessions from the runner's result instead (see Confirm the run).
+   ```
+   If the user declines code edits, run anyway and mark the sessions from the runner's result
+   instead (see Confirm the run).
 5. **`maximize()` on real phones** (only if the plan includes phones): wrap it so it runs on desktop only:
    ```java
    org.openqa.selenium.Platform p = ((org.openqa.selenium.HasCapabilities) driver).getCapabilities().getPlatformName();
