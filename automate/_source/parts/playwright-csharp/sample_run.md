@@ -5,7 +5,8 @@ Before running, pin Playwright in the sample's `.csproj`. Besides `browserstack.
 change this skill makes to the sample: list it in the plan, and show the diff once applied. The
 sample floats `Microsoft.Playwright` and `Microsoft.Playwright.NUnit` to the latest release
 (`Version="*"`). Pin both to 1.64.1, the newest Playwright this skill was checked with on every OS
-(with Playwright 1.65, runs on Windows don't connect and every session times out).
+(with Playwright 1.65, runs on Windows don't connect and every session times out; with 1.66, the
+test starts a local browser instead of connecting to BrowserStack, and no build is created).
 
 ```bash
 sed -i.bak -E 's/(Include="Microsoft\.Playwright(\.NUnit)?" Version=)"\*"/\1"1.64.1"/' CSharp-Playwright-BrowserStack.csproj && rm -f CSharp-Playwright-BrowserStack.csproj.bak

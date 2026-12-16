@@ -267,7 +267,8 @@ Before running, pin Playwright in the sample's `.csproj`. Besides `browserstack.
 change this skill makes to the sample: list it in the plan, and show the diff once applied. The
 sample floats `Microsoft.Playwright` and `Microsoft.Playwright.NUnit` to the latest release
 (`Version="*"`). Pin both to 1.64.1, the newest Playwright this skill was checked with on every OS
-(with Playwright 1.65, runs on Windows don't connect and every session times out).
+(with Playwright 1.65, runs on Windows don't connect and every session times out; with 1.66, the
+test starts a local browser instead of connecting to BrowserStack, and no build is created).
 
 ```bash
 sed -i.bak -E 's/(Include="Microsoft\.Playwright(\.NUnit)?" Version=)"\*"/\1"1.64.1"/' CSharp-Playwright-BrowserStack.csproj && rm -f CSharp-Playwright-BrowserStack.csproj.bak
@@ -313,12 +314,12 @@ Note these in a short Assessment block at the top of your plan:
   framework: NUnit, MSTest or xUnit.
 - **Playwright version:** `Microsoft.Playwright` and its test-framework package (`Microsoft.Playwright.NUnit`,
   `.MSTest`, `.MSTest.v4`, `.Xunit` or `.Xunit.v3`);
-  keep the user's version, except on Windows with a version newer than 1.64.1 (a floating `*`
-  included): propose pinning these packages to 1.64.1, the newest version this skill was checked
-  with on Windows, and say why (with 1.65, runs on Windows didn't connect and every session timed
-  out; macOS runs were fine). After pinning, run `dotnet build`: if it no longer compiles (the tests
-  use an API newer than 1.64.1), put the user's version back and tell them about the Windows issue
-  instead. If the user keeps the newer version, go on, and pin only if the run fails as in
+  keep the user's version, except a version newer than 1.64.1 (a floating `*` included): propose
+  pinning these packages to 1.64.1, the newest version this skill was checked with, and say why
+  (with 1.65, runs on Windows didn't connect and every session timed out; with 1.66, the tests
+  started a local browser instead of connecting to BrowserStack, and no build was created). After
+  pinning, run `dotnet build`: if it no longer compiles (the tests use an API newer than 1.64.1),
+  put the user's version back and tell them about these issues instead. If the user keeps the newer version, go on, and pin only if the run fails as in
   Troubleshooting.
 - **How the browser is created:** a `PageTest`/`BrowserTest` base class, or
   `Playwright.CreateAsync()` with `Chromium`/`Firefox`/`Webkit.LaunchAsync()`, is routed by the SDK
@@ -691,7 +692,8 @@ Two .NET SDK runs on one machine share working files under `%TEMP%\.browserstack
 | Session fails to start with a connect timeout while parallels are free | Usually transient: re-run once. If it repeats, the network may block `*.browserstack.com` (allow outbound HTTPS) |
 | `dotnet test` finishes with 0 tests run, or runs locally | An outdated `BrowserStack.TestAdapter`: update it to the current release (B2, step 1) |
 | `You must install or update .NET to run this application` | The target framework's runtime isn't installed: prefix `DOTNET_ROLL_FORWARD=Major`, or use `-f <installed version>` |
-| Windows: the run fails at `ConnectAsync` with an abrupt close, and every session times out | Pin `Microsoft.Playwright` and its test-framework package to 1.64.1, the newest version this skill was checked with on Windows, delete `bin/` and `obj/`, and run again |
+| Windows: the run fails at `ConnectAsync` with an abrupt close, and every session times out | Pin `Microsoft.Playwright` and its test-framework package to 1.64.1, the newest version this skill was checked with, delete `bin/` and `obj/`, and run again |
+| `BrowserType.LaunchAsync: Executable doesn't exist` (a local browser such as `chrome-headless-shell`), and no build on the API | The test started a local browser instead of connecting to BrowserStack, as with Playwright 1.66: pin `Microsoft.Playwright` and its test-framework package to 1.64.1, delete `bin/` and `obj/`, and run again |
 | `NU1605: Detected package downgrade: Microsoft.NET.Test.Sdk` | A recent `Microsoft.Playwright.NUnit` needs a newer `Microsoft.NET.Test.Sdk` than the project pins. Sample build: run with the environment variable `NoWarn=NU1605` (A4). Your project: propose raising `Microsoft.NET.Test.Sdk` to 17.8 or newer |
 | `Executable doesn't exist … playwright.ps1 install` | The launch wasn't routed: check `BrowserStack.TestAdapter` is in the `.csproj` and run `dotnet build` before `dotnet test`. After a failed build, delete `bin/` and `obj/` first: the SDK otherwise reuses the patch from the failed build and the browsers launch locally |
 | Test host crashed with `JsonReaderException … AtomicFile`, or the output shows another project's tests | Another .NET SDK run is active on this machine (they share working files under `$TMPDIR/.browserstack/`): run one at a time, and trust the API |
