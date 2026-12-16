@@ -6,7 +6,7 @@ description: >-
   Selenium Python tests with no changes to their test logic. Checks credentials without printing them,
   shows a plan and waits for approval, runs the build, confirms it on the BrowserStack API and
   returns the dashboard link. Use when the user asks to run Selenium Python tests on BrowserStack, set up
-  BrowserStack Automate for a Selenium Python project, or mentions Selenium with Python, pytest, unittest, behave, browserstack-sdk or browserstack.yml. Not for mobile app
+  BrowserStack Automate for a Selenium Python project, or mentions Selenium with Python, pytest, unittest, behave, Robot Framework, browserstack-sdk or browserstack.yml. Not for mobile app
   tests (Appium: that is BrowserStack App Automate) or other languages or frameworks: it names the
   right skill instead.
 languages:
@@ -15,7 +15,7 @@ category: e2e-testing
 user-invocable: true
 metadata:
   author: BrowserStack
-  version: "1.0"
+  version: "1.1"
 ---
 
 <!-- Generated from automate/_source by build.py. Edit the source, not this file. -->
@@ -139,9 +139,9 @@ folder and run the prompt again.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
-  quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
-  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
-  contains one, and quote only the error lines you need.
+  quote any SDK output or log, mask the key and any session token (a long string starting `eyJ`):
+  `sed -E "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g; s/eyJ[A-Za-z0-9._-]+/<TOKEN>/g"`. Quote only
+  the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -236,7 +236,7 @@ BUILD_NAME="bsk-automate-selenium-python-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
 grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -301,8 +301,8 @@ Note these in a short Assessment block at the top of your plan:
 ### B2. Changes to put in your plan (each one shown as a diff)
 
 1. **A virtual environment with only the Selenium stack** (a new folder `.venv`; if the project
-   already has a `.venv`, use `.venv-browserstack` and adapt the commands, and don't install into
-   the user's own environment): the user's own `selenium` and runner versions plus the current
+   already has a `.venv`, use `.venv-browserstack`, or a new name if that one also exists and has
+   `playwright` installed; adapt the commands, and don't install into the user's own environment): the user's own `selenium` and runner versions plus the current
    BrowserStack SDK from BrowserStack's server, which has the current release:
    ```bash
    python3 -m venv .venv
@@ -331,12 +331,13 @@ Note these in a short Assessment block at the top of your plan:
    diff: without it a fresh install runs no tests (B3).
 3. **Write `browserstack.yml` from the file below** rather than with `browserstack-sdk setup`, so the
    credentials stay in environment variables only.
-4. **Robot only:** also add `pabot_results/` (it holds SDK logs), `output.xml`, `log.html`,
-   `report.html`, `.pabotsuitenames` and `*-screenshot-*.png` (SeleniumLibrary's failure
-   screenshots) to `.gitignore` in the same diff, right after adding `log/`:
+4. **Robot only:** also add `/pabot_results/` (it holds SDK logs), `/output.xml`, `/log.html`,
+   `/report.html`, `/.pabotsuitenames` (the run writes these at the project root) and
+   `*-screenshot-*.png` (SeleniumLibrary's failure screenshots) to `.gitignore` in the same diff,
+   right after adding `log/`:
    ```bash
    [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore
-   for p in pabot_results/ output.xml log.html report.html .pabotsuitenames '*-screenshot-*.png'; do grep -qxF "$p" .gitignore 2>/dev/null || echo "$p" >> .gitignore; done
+   for p in /pabot_results/ /output.xml /log.html /report.html /.pabotsuitenames '*-screenshot-*.png'; do grep -qxF "$p" .gitignore 2>/dev/null || echo "$p" >> .gitignore; done
    ```
 5. **`maximize_window()` on real phones** (only if the plan includes phones): run it on desktop only:
    ```python
@@ -386,7 +387,7 @@ Check the real-device rows against the live catalog as in step A3. Add `log/` to
 covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
 
 ```bash
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
@@ -420,7 +421,12 @@ itself). Before the run, check these and put any problem in the plan:
 
 - **pytest:** `.venv/bin/browserstack-sdk pytest <tests>` (never bare `pytest`).
 - **unittest:** run the suite through pytest, which runs `unittest.TestCase` classes unchanged:
-  `.venv/bin/browserstack-sdk pytest <tests>`. Never `browserstack-sdk python -m unittest`: run that
+  `.venv/bin/browserstack-sdk pytest -o "python_files=test*.py" <tests>`. The `-o` option makes
+  pytest pick up the same files as unittest's discovery (`test*.py`); on its own pytest looks only at
+  `test_*.py` and `*_test.py`. If the project discovers tests with its own pattern (`-p`), use that
+  pattern instead. pytest doesn't use a `load_tests` function: if the suite has one, compare the
+  number of tests pytest collects with the number unittest runs, and tell the user if they differ.
+  Never `browserstack-sdk python -m unittest`: run that
   way, test results don't reach BrowserStack, so the dashboard and the exit code can't be trusted.
 - **behave:** `.venv/bin/browserstack-sdk behave`.
 - **Robot Framework:** `( . .venv/bin/activate && browserstack-sdk robot <tests dir> )`. The SDK runs
@@ -490,8 +496,10 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
-  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line
+  (line breaks and tabs as spaces) and in plain ASCII (curly quotes as straight ones, other
+  non-ASCII characters left out). Escape it in this order: each `\` as `\\`, then each `"` as
+  `\"`, then each `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -568,14 +576,15 @@ PS
 
 Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
 line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
-Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`, and
+there is no `&&`: run the parts of a chained command (as in the quick reference) one after another. git, `mvn`, `gradlew`, npm, npx and
 dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
 (`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
 
 **Install this skill (Step 2):**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$D = "<skills-folder>\browserstack-automate-selenium-python"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-python/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+$D = "<skills-folder>\browserstack-automate-selenium-python"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-python/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md" -ErrorAction Stop; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
 Get-Content "<skills-folder>\browserstack-automate-selenium-python\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-selenium-python\SKILL.md" -Tail 1
 ```
 
@@ -621,10 +630,11 @@ Mark a session yourself:
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
-(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json; charset=utf-8" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
 ```
-For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
-`'` in the reason as `''` (not `'\''`).
+For a failure, build the body as in the bash version (one line, plain ASCII with curly quotes as
+straight ones, `\` as `\\`, `"` as `\"`). Then, inside PowerShell's single quotes, write each `'` as
+`''` (not `'\''`).
 
 **Clone into a new folder when `python-selenium-browserstack` exists (A2):**
 `git clone -b main https://github.com/browserstack/python-selenium-browserstack.git "python-selenium-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
@@ -634,14 +644,14 @@ ignore it yet (use the last line alone in Path B):
 ```powershell
 $BUILD_NAME = "bsk-automate-selenium-python-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
 $f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
-git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+git check-ignore -q log/bsk-ignore-check 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
 ```
 `[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
 readers need. Note the printed build name for the API check.
 
-**Mask the key before you quote a log:**
+**Mask the key and session tokens before you quote a log:**
 ```powershell
-Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' -replace 'eyJ[A-Za-z0-9._-]+', '<TOKEN>' }
 ```
 
 **A private app answers on this machine (Private apps):**
@@ -650,13 +660,14 @@ The Apple-silicon Local binary steps are for Macs only: on Windows the SDK's own
 
 **Python on Windows:** create the environment with `python -m venv .venv` (or `py -3 -m venv .venv`;
 `python3` there may open the Microsoft Store instead), and use `.venv\Scripts\pip`,
-`.venv\Scripts\python` and `.venv\Scripts\browserstack-sdk` wherever this skill says `.venv/bin/…`.
+`.venv\Scripts\python` and `.venv\Scripts\browserstack-sdk` wherever this skill says `.venv/bin/…`
+(with `.venv-browserstack` or the other folder B2 chose, if not `.venv`).
 For Robot, put the environment on `PATH` for the run instead of activating it (an activation script
 can be blocked by the execution policy; don't change the policy):
-`$env:PATH = "$PWD\.venv\Scripts;$env:PATH"; browserstack-sdk robot tests`.
+`$env:PATH = "$PWD\.venv\Scripts;$env:PATH"; browserstack-sdk robot <tests dir>`.
 The Robot `.gitignore` entries in PowerShell (it first ends an unfinished last line, then adds each
 entry that isn't already a whole line):
-`$g = '.gitignore'; if ((Test-Path $g) -and ((Get-Content -Raw $g) -match '[^\n]\z')) { Add-Content -Path $g -Value '' }; foreach ($p in 'pabot_results/','output.xml','log.html','report.html','.pabotsuitenames','*-screenshot-*.png') { if (-not (Test-Path $g) -or -not ((Get-Content $g) -contains $p)) { Add-Content -Path $g -Value $p } }`.
+`$g = '.gitignore'; if ((Test-Path $g) -and ((Get-Content -Raw $g) -match '[^\n]\z')) { Add-Content -Path $g -Value '' }; foreach ($p in '/pabot_results/','/output.xml','/log.html','/report.html','/.pabotsuitenames','*-screenshot-*.png') { if (-not (Test-Path $g) -or -not ((Get-Content $g) -contains $p)) { Add-Content -Path $g -Value $p } }`.
 
 ## Troubleshooting
 
@@ -671,6 +682,7 @@ entry that isn't already a whole line):
 | Old SDK behaviour, or `pip` installs `browserstack-sdk` 1.51.x | Install the current SDK from `https://sdk-assets.browserstack.com/python/browserstack_sdk-latest.tar.gz` |
 | `browserstack-sdk: command not found` | Use the virtual environment's copy: `.venv/bin/browserstack-sdk` |
 | unittest run with `python -m unittest`: sessions show `passed` although tests failed | Run the suite through `browserstack-sdk pytest` (B3), so each test's result reaches BrowserStack |
+| unittest suite run through pytest: no tests collected, or fewer than unittest finds | Add `-o "python_files=test*.py"` (or the project's own `-p` pattern), as in B3 |
 | Robot: the run ends at once with exit 0, no tests and no build | `robotframework-pabot` is missing or the virtual environment isn't active: install it and run as in B3 |
 | Android: `Unable to maximize window` | `maximize_window()` on a real phone: guard it as in B2, step 5 |
 
@@ -682,7 +694,8 @@ A2 to A4.
 | Task | Command |
 | --- | --- |
 | Sample build | `git clone -b main https://github.com/browserstack/python-selenium-browserstack.git && cd python-selenium-browserstack && python3 -m venv .venv && .venv/bin/pip install --no-cache-dir -r requirements.txt && .venv/bin/browserstack-sdk python ./tests/test.py` |
-| Your tests (pytest or unittest) | `.venv/bin/browserstack-sdk pytest tests/` |
+| Your tests (pytest) | `.venv/bin/browserstack-sdk pytest tests/` |
+| Your tests (unittest) | `.venv/bin/browserstack-sdk pytest -o "python_files=test*.py" tests/` |
 | Your tests (behave) | `.venv/bin/browserstack-sdk behave` |
 | Your tests (Robot) | `( . .venv/bin/activate && browserstack-sdk robot tests/ )` with `robotframework-pabot` installed |
 | Install the current SDK | `.venv/bin/pip install --no-cache-dir https://sdk-assets.browserstack.com/python/browserstack_sdk-latest.tar.gz` |

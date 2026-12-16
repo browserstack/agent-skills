@@ -89,6 +89,9 @@
      yml below). The SDK detects TestNG
      and Cucumber-TestNG under Maven by itself, but not plain JUnit 4: without this line it leaves
      every session `done` and unnamed.
+   - **Cucumber on JUnit 4 or JUnit 5:** set `framework: cucumber-junit4` or
+     `framework: cucumber-junit5` in `browserstack.yml` (not `junit4`). Without it, sessions are
+     left `done` and unnamed, or not every platform runs.
    - Never also run through `browserstack-sdk mvn test`: attaching the agent twice fails with
      "agent already loaded".
 3. **Selenium 3 → 4** (only for 3.x): bump `selenium-java` to the current 4.x (the `<release>` in

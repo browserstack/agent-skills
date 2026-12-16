@@ -1,6 +1,6 @@
 1. **A virtual environment for the BrowserStack run** (a new folder `.venv`; if the project already
-   has a `.venv`, use `.venv-browserstack` and adapt the commands, and don't install into the user's
-   own environment) without the user's Selenium packages: their `playwright` and runner versions
+   has a `.venv`, use `.venv-browserstack`, or a new name if that one also exists and has `selenium`
+   installed; adapt the commands, and don't install into the user's own environment) without the user's Selenium packages: their `playwright` and runner versions
    plus the current BrowserStack SDK from BrowserStack's server, which has the current release:
    ```bash
    python3 -m venv .venv

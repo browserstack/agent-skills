@@ -15,7 +15,7 @@ category: e2e-testing
 user-invocable: true
 metadata:
   author: BrowserStack
-  version: "1.0"
+  version: "1.1"
 ---
 
 <!-- Generated from automate/_source by build.py. Edit the source, not this file. -->
@@ -139,9 +139,9 @@ folder and run the prompt again.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
-  quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
-  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
-  contains one, and quote only the error lines you need.
+  quote any SDK output or log, mask the key and any session token (a long string starting `eyJ`):
+  `sed -E "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g; s/eyJ[A-Za-z0-9._-]+/<TOKEN>/g"`. Quote only
+  the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -237,7 +237,7 @@ BUILD_NAME="bsk-automate-playwright-csharp-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
 grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -311,10 +311,15 @@ Note these in a short Assessment block at the top of your plan:
 
 - **Project:** the test `.csproj` (and the solution, if any), its `TargetFramework(s)`, and the test
   framework: NUnit, MSTest or xUnit.
-- **Playwright version:** `Microsoft.Playwright` (and `Microsoft.Playwright.NUnit`, `.MSTest` or `.Xunit`);
-  keep the user's version, except on Windows with Playwright 1.65 or newer (a floating `*`
-  included): propose pinning these packages to 1.64.1 and say why (with 1.65, runs on
-  Windows don't connect and every session times out; macOS runs are fine).
+- **Playwright version:** `Microsoft.Playwright` and its test-framework package (`Microsoft.Playwright.NUnit`,
+  `.MSTest`, `.MSTest.v4`, `.Xunit` or `.Xunit.v3`);
+  keep the user's version, except on Windows with a version newer than 1.64.1 (a floating `*`
+  included): propose pinning these packages to 1.64.1, the newest version this skill was checked
+  with on Windows, and say why (with 1.65, runs on Windows didn't connect and every session timed
+  out; macOS runs were fine). After pinning, run `dotnet build`: if it no longer compiles (the tests
+  use an API newer than 1.64.1), put the user's version back and tell them about the Windows issue
+  instead. If the user keeps the newer version, go on, and pin only if the run fails as in
+  Troubleshooting.
 - **How the browser is created:** a `PageTest`/`BrowserTest` base class, or
   `Playwright.CreateAsync()` with `Chromium`/`Firefox`/`Webkit.LaunchAsync()`, is routed by the SDK
   to the platforms in `browserstack.yml`; confirm on the API after the run. `ExecutablePath`,
@@ -402,7 +407,7 @@ Check the real-device rows against the live catalog as in step A3. Add `log/` to
 covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
 
 ```bash
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
@@ -497,8 +502,10 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
-  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line
+  (line breaks and tabs as spaces) and in plain ASCII (curly quotes as straight ones, other
+  non-ASCII characters left out). Escape it in this order: each `\` as `\\`, then each `"` as
+  `\"`, then each `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -580,14 +587,15 @@ PS
 
 Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
 line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
-Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`, and
+there is no `&&`: run the parts of a chained command (as in the quick reference) one after another. git, `mvn`, `gradlew`, npm, npx and
 dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
 (`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
 
 **Install this skill (Step 2):**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$D = "<skills-folder>\browserstack-automate-playwright-csharp"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-csharp/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+$D = "<skills-folder>\browserstack-automate-playwright-csharp"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-csharp/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md" -ErrorAction Stop; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
 Get-Content "<skills-folder>\browserstack-automate-playwright-csharp\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-playwright-csharp\SKILL.md" -Tail 1
 ```
 
@@ -633,10 +641,11 @@ Mark a session yourself:
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
-(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json; charset=utf-8" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
 ```
-For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
-`'` in the reason as `''` (not `'\''`).
+For a failure, build the body as in the bash version (one line, plain ASCII with curly quotes as
+straight ones, `\` as `\\`, `"` as `\"`). Then, inside PowerShell's single quotes, write each `'` as
+`''` (not `'\''`).
 
 **Clone into a new folder when `csharp-playwright-browserstack` exists (A2):**
 `git clone -b main https://github.com/browserstack/csharp-playwright-browserstack.git "csharp-playwright-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
@@ -646,14 +655,14 @@ ignore it yet (use the last line alone in Path B):
 ```powershell
 $BUILD_NAME = "bsk-automate-playwright-csharp-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
 $f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
-git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+git check-ignore -q log/bsk-ignore-check 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
 ```
 `[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
 readers need. Note the printed build name for the API check.
 
-**Mask the key before you quote a log:**
+**Mask the key and session tokens before you quote a log:**
 ```powershell
-Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' -replace 'eyJ[A-Za-z0-9._-]+', '<TOKEN>' }
 ```
 
 **A private app answers on this machine (Private apps):**
@@ -682,7 +691,7 @@ Two .NET SDK runs on one machine share working files under `%TEMP%\.browserstack
 | Session fails to start with a connect timeout while parallels are free | Usually transient: re-run once. If it repeats, the network may block `*.browserstack.com` (allow outbound HTTPS) |
 | `dotnet test` finishes with 0 tests run, or runs locally | An outdated `BrowserStack.TestAdapter`: update it to the current release (B2, step 1) |
 | `You must install or update .NET to run this application` | The target framework's runtime isn't installed: prefix `DOTNET_ROLL_FORWARD=Major`, or use `-f <installed version>` |
-| Windows: the run fails at `ConnectAsync` with an abrupt close, and every session times out | Playwright 1.65 or newer on Windows: pin `Microsoft.Playwright` and its test-framework package to 1.64.1, delete `bin/` and `obj/`, and run again |
+| Windows: the run fails at `ConnectAsync` with an abrupt close, and every session times out | Pin `Microsoft.Playwright` and its test-framework package to 1.64.1, the newest version this skill was checked with on Windows, delete `bin/` and `obj/`, and run again |
 | `NU1605: Detected package downgrade: Microsoft.NET.Test.Sdk` | A recent `Microsoft.Playwright.NUnit` needs a newer `Microsoft.NET.Test.Sdk` than the project pins. Sample build: run with the environment variable `NoWarn=NU1605` (A4). Your project: propose raising `Microsoft.NET.Test.Sdk` to 17.8 or newer |
 | `Executable doesn't exist … playwright.ps1 install` | The launch wasn't routed: check `BrowserStack.TestAdapter` is in the `.csproj` and run `dotnet build` before `dotnet test`. After a failed build, delete `bin/` and `obj/` first: the SDK otherwise reuses the patch from the failed build and the browsers launch locally |
 | Test host crashed with `JsonReaderException … AtomicFile`, or the output shows another project's tests | Another .NET SDK run is active on this machine (they share working files under `$TMPDIR/.browserstack/`): run one at a time, and trust the API |

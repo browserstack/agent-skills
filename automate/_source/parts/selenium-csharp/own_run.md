@@ -12,5 +12,7 @@ dotnet test <path/to/Tests.csproj>          # add --filter "FullyQualifiedName~L
 `log/adapter.log` next to the `.csproj`.
 
 If the project targets several frameworks, add `-f <newest installed>` (for example `-f net10.0`);
-otherwise `dotnet test` also tries versions whose runtime isn't installed. Don't add `-v q` or
+otherwise `dotnet test` also tries versions whose runtime isn't installed. If the restore then stops
+with `NETSDK1045`, the SDK is older than one of the targets: for a single test project add
+`-p:TargetFrameworks=<the same version>`; otherwise tell the user which .NET SDK to install. Don't add `-v q` or
 `--nologo`-style quiet flags that hide the SDK's output.

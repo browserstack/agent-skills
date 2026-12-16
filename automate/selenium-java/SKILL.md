@@ -15,7 +15,7 @@ category: e2e-testing
 user-invocable: true
 metadata:
   author: BrowserStack
-  version: "1.0"
+  version: "1.1"
 ---
 
 <!-- Generated from automate/_source by build.py. Edit the source, not this file. -->
@@ -139,9 +139,9 @@ folder and run the prompt again.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
-  quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
-  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
-  contains one, and quote only the error lines you need.
+  quote any SDK output or log, mask the key and any session token (a long string starting `eyJ`):
+  `sed -E "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g; s/eyJ[A-Za-z0-9._-]+/<TOKEN>/g"`. Quote only
+  the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -236,7 +236,7 @@ BUILD_NAME="bsk-automate-selenium-java-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
 grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -288,7 +288,8 @@ Note these in a short Assessment block at the top of your plan:
   only that module, and run it from the root with `mvn -pl <module> test` (Gradle:
   `gradle :<module>:browserstackTest`).
 - **Test framework:** JUnit 5 (`org.junit.jupiter`), JUnit 4, TestNG (note any `testng.xml` suites
-  surefire runs through `<suiteXmlFiles>`), Cucumber, Serenity BDD (JUnit 5 with
+  surefire runs through `<suiteXmlFiles>`), Cucumber (note its runner: `cucumber-testng`,
+  `cucumber-junit` for JUnit 4, or `cucumber-junit-platform-engine` for JUnit 5), Serenity BDD (JUnit 5 with
   `SerenityJUnit5Extension`), or none (a plain `main()` run by `exec-maven-plugin`). Selenide,
   JBehave and Gauge have no skill yet (Step 1).
 - **Selenium version:** 4.x is required; 3.x needs the upgrade in B2.
@@ -399,6 +400,9 @@ Note these in a short Assessment block at the top of your plan:
      yml below). The SDK detects TestNG
      and Cucumber-TestNG under Maven by itself, but not plain JUnit 4: without this line it leaves
      every session `done` and unnamed.
+   - **Cucumber on JUnit 4 or JUnit 5:** set `framework: cucumber-junit4` or
+     `framework: cucumber-junit5` in `browserstack.yml` (not `junit4`). Without it, sessions are
+     left `done` and unnamed, or not every platform runs.
    - Never also run through `browserstack-sdk mvn test`: attaching the agent twice fails with
      "agent already loaded".
 3. **Selenium 3 → 4** (only for 3.x): bump `selenium-java` to the current 4.x (the `<release>` in
@@ -494,7 +498,7 @@ browserstackLocal: false   # true only for localhost, staging or a private app
 debug: true
 networkLogs: true
 consoleLogs: info
-# framework: junit4   # JUnit 4 (Maven and Gradle): required. Gradle with TestNG: testng. Leave out for JUnit 5, Maven TestNG, Cucumber and Serenity
+# framework: junit4   # JUnit 4 (Maven and Gradle): required. Gradle with TestNG: testng. Cucumber on JUnit 4: cucumber-junit4; on JUnit 5: cucumber-junit5 (required). Leave out for JUnit 5, Maven TestNG, Cucumber-TestNG and Serenity
 # testObservability: true   # optional, leave commented unless the user wants Test Reporting; only for TestNG, Cucumber-TestNG or Serenity (nothing for plain JUnit 5)
 ```
 
@@ -503,7 +507,7 @@ Check the real-device rows against the live catalog as in step A3. Add `log/` to
 covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
 
 ```bash
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
@@ -599,8 +603,8 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
   - TestNG, Cucumber-TestNG and Serenity sessions are named and marked automatically, with no code
     change (Serenity's agent log still says `java-generic`; that is expected) (Cucumber: one
     session per scenario per platform when the driver is created in a hook, named after the
-    scenario). JUnit 4 sessions are too, once `framework: junit4` is set (B2); without it they stay
-    `done`. Plain JUnit 5 and a framework-less `main()` in the user's own project are left `done` by
+    scenario). JUnit 4 sessions are too, once `framework: junit4` is set (B2), and Cucumber on JUnit 4
+    or 5 once `framework: cucumber-junit4` or `cucumber-junit5` is set; without it they stay `done`. Plain JUnit 5 and a framework-less `main()` in the user's own project are left `done` by
     the SDK. That is why B2 adds the callback; without it, mark the sessions from the runner's result
     as shown below. The official sample's sessions are named and marked by the SDK.
 - To mark a session yourself from the test runner's own result (use the assertion message as the
@@ -610,8 +614,10 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
-  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line
+  (line breaks and tabs as spaces) and in plain ASCII (curly quotes as straight ones, other
+  non-ASCII characters left out). Escape it in this order: each `\` as `\\`, then each `"` as
+  `\"`, then each `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -688,14 +694,15 @@ PS
 
 Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
 line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
-Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`, and
+there is no `&&`: run the parts of a chained command (as in the quick reference) one after another. git, `mvn`, `gradlew`, npm, npx and
 dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
 (`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
 
 **Install this skill (Step 2):**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$D = "<skills-folder>\browserstack-automate-selenium-java"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-java/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+$D = "<skills-folder>\browserstack-automate-selenium-java"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-java/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md" -ErrorAction Stop; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
 Get-Content "<skills-folder>\browserstack-automate-selenium-java\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-selenium-java\SKILL.md" -Tail 1
 ```
 
@@ -741,10 +748,11 @@ Mark a session yourself:
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
-(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json; charset=utf-8" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
 ```
-For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
-`'` in the reason as `''` (not `'\''`).
+For a failure, build the body as in the bash version (one line, plain ASCII with curly quotes as
+straight ones, `\` as `\\`, `"` as `\"`). Then, inside PowerShell's single quotes, write each `'` as
+`''` (not `'\''`).
 
 **Clone into a new folder when `junit-browserstack` exists (A2):**
 `git clone -b master https://github.com/browserstack/junit-browserstack.git "junit-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
@@ -754,21 +762,22 @@ ignore it yet (use the last line alone in Path B):
 ```powershell
 $BUILD_NAME = "bsk-automate-selenium-java-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
 $f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
-git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+git check-ignore -q log/bsk-ignore-check 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
 ```
 `[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
 readers need. Note the printed build name for the API check.
 
-**Mask the key before you quote a log:**
+**Mask the key and session tokens before you quote a log:**
 ```powershell
-Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' -replace 'eyJ[A-Za-z0-9._-]+', '<TOKEN>' }
 ```
 
 **A private app answers on this machine (Private apps):**
 `(Invoke-WebRequest -UseBasicParsing -Method Head http://localhost:3000/dashboard).StatusCode`.
 The Apple-silicon Local binary steps are for Macs only: on Windows the SDK's own Local binary works.
 
-**Java on Windows:** run Gradle as `.\gradlew.bat browserstackTest` (or `gradle browserstackTest`);
+**Java on Windows:** run Gradle as `.\gradlew.bat browserstackTest` (or `gradle browserstackTest`),
+or `.\gradlew.bat test` for a TestNG project (B2);
 Maven as written. Current SDK version:
 `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; (Invoke-RestMethod https://repo1.maven.org/maven2/com/browserstack/browserstack-java-sdk/maven-metadata.xml).metadata.versioning.release`.
 
@@ -783,6 +792,7 @@ Maven as written. Current SDK version:
 | Session fails to start with a connect timeout while parallels are free | Usually transient: re-run once. If it repeats, the network may block `*.browserstack.com` (allow outbound HTTPS) |
 | Android: `UnsupportedCommandException … Unable to maximize window` | `maximize()` on a real phone: guard it as in B2, step 5 |
 | Maven with JUnit 4: every session `done` and unnamed; the agent log names the framework `java-generic` | Set `framework: junit4` in `browserstack.yml` (B2) and re-run |
+| Cucumber on JUnit 4 or 5: every session `done` and unnamed, or only some platforms ran | Set `framework: cucumber-junit4` or `framework: cucumber-junit5` in `browserstack.yml` (B2) |
 | `int cannot be converted to java.time.Duration` (or `cannot find symbol findElementById`) after upgrading Selenium | Selenium 4 API changes: apply B2, step 3 |
 | `agent already loaded` | The agent is attached twice: keep the surefire `argLine` or `browserstack-sdk mvn test`, not both |
 | A browser opens on the user's machine; the API shows no build | A driver-manager factory, or an SDK too old for the Selenium version: use `new ChromeDriver()` and the current SDK |

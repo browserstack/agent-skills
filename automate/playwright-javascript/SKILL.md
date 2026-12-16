@@ -15,7 +15,7 @@ category: e2e-testing
 user-invocable: true
 metadata:
   author: BrowserStack
-  version: "1.0"
+  version: "1.1"
 ---
 
 <!-- Generated from automate/_source by build.py. Edit the source, not this file. -->
@@ -139,9 +139,9 @@ folder and run the prompt again.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
-  quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
-  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
-  contains one, and quote only the error lines you need.
+  quote any SDK output or log, mask the key and any session token (a long string starting `eyJ`):
+  `sed -E "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g; s/eyJ[A-Za-z0-9._-]+/<TOKEN>/g"`. Quote only
+  the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -237,7 +237,7 @@ BUILD_NAME="bsk-automate-playwright-javascript-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
 grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -407,7 +407,7 @@ Check the real-device rows against the live catalog as in step A3. Add `log/` to
 covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
 
 ```bash
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
@@ -498,8 +498,10 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
-  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line
+  (line breaks and tabs as spaces) and in plain ASCII (curly quotes as straight ones, other
+  non-ASCII characters left out). Escape it in this order: each `\` as `\\`, then each `"` as
+  `\"`, then each `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -581,14 +583,15 @@ PS
 
 Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
 line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
-Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`, and
+there is no `&&`: run the parts of a chained command (as in the quick reference) one after another. git, `mvn`, `gradlew`, npm, npx and
 dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
 (`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
 
 **Install this skill (Step 2):**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$D = "<skills-folder>\browserstack-automate-playwright-javascript"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-javascript/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+$D = "<skills-folder>\browserstack-automate-playwright-javascript"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/playwright-javascript/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md" -ErrorAction Stop; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
 Get-Content "<skills-folder>\browserstack-automate-playwright-javascript\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-playwright-javascript\SKILL.md" -Tail 1
 ```
 
@@ -634,10 +637,11 @@ Mark a session yourself:
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
-(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json; charset=utf-8" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
 ```
-For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
-`'` in the reason as `''` (not `'\''`).
+For a failure, build the body as in the bash version (one line, plain ASCII with curly quotes as
+straight ones, `\` as `\\`, `"` as `\"`). Then, inside PowerShell's single quotes, write each `'` as
+`''` (not `'\''`).
 
 **Clone into a new folder when `node-js-playwright-browserstack` exists (A2):**
 `git clone -b main https://github.com/browserstack/node-js-playwright-browserstack.git "node-js-playwright-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
@@ -647,14 +651,14 @@ ignore it yet (use the last line alone in Path B):
 ```powershell
 $BUILD_NAME = "bsk-automate-playwright-javascript-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
 $f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
-git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+git check-ignore -q log/bsk-ignore-check 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
 ```
 `[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
 readers need. Note the printed build name for the API check.
 
-**Mask the key before you quote a log:**
+**Mask the key and session tokens before you quote a log:**
 ```powershell
-Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' -replace 'eyJ[A-Za-z0-9._-]+', '<TOKEN>' }
 ```
 
 **A private app answers on this machine (Private apps):**

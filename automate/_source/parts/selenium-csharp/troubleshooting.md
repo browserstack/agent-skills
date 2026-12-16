@@ -1,4 +1,5 @@
 | `dotnet test` finishes with 0 tests run, or runs locally | An outdated `BrowserStack.TestAdapter`: update it to the current release (B2, step 1) |
+| `NETSDK1045: The current .NET SDK does not support targeting .NET <n>` | The SDK is older than one of the project's targets: add `-p:TargetFrameworks=<the version given to -f>` (as in the sample run), or install the newer .NET SDK |
 | `You must install or update .NET to run this application` | The project targets a .NET version that isn't installed: run with `-f <installed version>` |
 | Android: `Unable to maximize window` | `Maximize()` on a real phone: guard it as in B2, step 3 |
 | `No test matches the given testcase filter` at the end of the output | Harmless: the filter is also applied to the solution's other test assemblies. Judge the run by the API |

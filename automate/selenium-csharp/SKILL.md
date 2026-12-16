@@ -6,7 +6,7 @@ description: >-
   Selenium C# tests with no changes to their test logic. Checks credentials without printing them,
   shows a plan and waits for approval, runs the build, confirms it on the BrowserStack API and
   returns the dashboard link. Use when the user asks to run Selenium C# tests on BrowserStack, set up
-  BrowserStack Automate for a Selenium C# project, or mentions Selenium with C# or .NET, NUnit, xUnit, MSTest, dotnet test, BrowserStack.TestAdapter or browserstack.yml. Not for mobile app
+  BrowserStack Automate for a Selenium C# project, or mentions Selenium with C# or .NET, NUnit, xUnit, MSTest, SpecFlow, Reqnroll, dotnet test, BrowserStack.TestAdapter or browserstack.yml. Not for mobile app
   tests (Appium: that is BrowserStack App Automate) or other languages or frameworks: it names the
   right skill instead.
 languages:
@@ -15,7 +15,7 @@ category: e2e-testing
 user-invocable: true
 metadata:
   author: BrowserStack
-  version: "1.0"
+  version: "1.1"
 ---
 
 <!-- Generated from automate/_source by build.py. Edit the source, not this file. -->
@@ -139,9 +139,9 @@ folder and run the prompt again.
 - **Keep SDK logs out of version control.** The SDK writes debug logs, which can include
   configuration details, to `log/` inside the project, so any project you run on BrowserStack must
   list `log/` in `.gitignore`. Before you
-  quote any SDK output or log, mask the key: `sed "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g"`.
-  The logs can also hold a session token (a long string starting `eyJ`): never quote a line that
-  contains one, and quote only the error lines you need.
+  quote any SDK output or log, mask the key and any session token (a long string starting `eyJ`):
+  `sed -E "s/$BROWSERSTACK_ACCESS_KEY/<ACCESS_KEY>/g; s/eyJ[A-Za-z0-9._-]+/<TOKEN>/g"`. Quote only
+  the error lines you need.
 - **Never write a test yourself.** The sample build uses BrowserStack's official sample repo; the
   other path runs the user's own tests.
 - **Never commit, push or open a pull request.** Leave changes in the working tree for the user.
@@ -237,7 +237,7 @@ BUILD_NAME="bsk-automate-selenium-csharp-sample-$(date +%Y%m%d-%H%M%S)"
 sed -i.bak -e "s/^buildName:.*/buildName: ${BUILD_NAME}/" \
            -e "s/^browserstackLocal:.*/browserstackLocal: false/" browserstack.yml && rm -f browserstack.yml.bak
 grep '^buildName:' browserstack.yml   # note this name: the API check needs it later
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 - **`buildName`** gets a unique name, so the API check below finds exactly this run. Keep the
@@ -263,12 +263,16 @@ git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore
 Run one `dotnet test` at a time on a machine: two .NET SDK runs share working files
 (Troubleshooting).
 
-The sample project targets several .NET versions (`net6.0` to `net10.0`), so run it on the newest
-one installed (from `dotnet --list-runtimes`), for example `net10.0`:
+The sample project targets several .NET versions (`net6.0` to `net10.0`). Run it on the newest one
+that both the SDK (`dotnet --version`; SDK 8 targets up to `net8.0`) and an installed runtime
+(`dotnet --list-runtimes`) support, for example `net10.0`, and name it in both places:
 
 ```bash
-dotnet test --filter "Category=sample-test" -f net10.0
+dotnet test --filter "Category=sample-test" -f net10.0 -p:TargetFrameworks=net10.0
 ```
+
+`-p:TargetFrameworks` makes the restore and the build use only that version. With `-f` alone, an SDK
+older than the sample's newest target (for example SDK 8) stops with `NETSDK1045`.
 
 Use `Category=`, not `TestCategory=`: this sample's trait is `Category`, so
 `--filter TestCategory=sample-test` matches no test and 0 tests would run. The BrowserStack SDK (the
@@ -362,7 +366,7 @@ Check the real-device rows against the live catalog as in step A3. Add `log/` to
 covers a module's `log/` folder. Run this in the folder that holds `browserstack.yml`:
 
 ```bash
-git check-ignore -q log/sdk-cli.log 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
+git check-ignore -q log/bsk-ignore-check 2>/dev/null || { [ -n "$(tail -c1 .gitignore 2>/dev/null)" ] && echo >> .gitignore; echo 'log/' >> .gitignore; }
 ```
 
 **Private apps (BrowserStack Local).** Set `browserstackLocal: true` only when the tests open
@@ -408,7 +412,9 @@ dotnet test <path/to/Tests.csproj>          # add --filter "FullyQualifiedName~L
 `log/adapter.log` next to the `.csproj`.
 
 If the project targets several frameworks, add `-f <newest installed>` (for example `-f net10.0`);
-otherwise `dotnet test` also tries versions whose runtime isn't installed. Don't add `-v q` or
+otherwise `dotnet test` also tries versions whose runtime isn't installed. If the restore then stops
+with `NETSDK1045`, the SDK is older than one of the targets: for a single test project add
+`-p:TargetFrameworks=<the same version>`; otherwise tell the user which .NET SDK to install. Don't add `-v q` or
 `--nologo`-style quiet flags that hide the SDK's output.
 
 Then go to **Confirm the run on BrowserStack** and **Report**.
@@ -462,8 +468,10 @@ printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" | 
     -d '{"status":"passed","reason":"Marked from the test runner result"}' \
     "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json"
   ```
-  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line:
-  in it, write any `"` as `\"` and any `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
+  For a failure, send `"status":"failed"` with the assertion message as the reason, on one line
+  (line breaks and tabs as spaces) and in plain ASCII (curly quotes as straight ones, other
+  non-ASCII characters left out). Escape it in this order: each `\` as `\\`, then each `"` as
+  `\"`, then each `'` as `'\''` (the body is in single quotes). If the session has no name, add `"name":"<test name>"` to the same body. Only do this when you
   can tell which test result belongs to which session (one test per
   platform, or session names that carry the test name). Otherwise report the runner's result and
   explain that the dashboard shows `done`.
@@ -540,14 +548,15 @@ PS
 
 Keep each statement on one line, as below. Every block that goes online starts with the TLS 1.2
 line (Windows PowerShell 5.1 often can't reach GitHub or the package registries without it). In
-Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`. git, `mvn`, `gradlew`, npm, npx and
+Windows PowerShell 5.1, `curl` means `Invoke-WebRequest`: for a plain download write `curl.exe`, and
+there is no `&&`: run the parts of a chained command (as in the quick reference) one after another. git, `mvn`, `gradlew`, npm, npx and
 dotnet run as written. In PowerShell, quote any `-D` argument that contains a dot
 (`mvn test "-Dcucumber.filter.tags=@smoke"`), or PowerShell splits it.
 
 **Install this skill (Step 2):**
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$D = "<skills-folder>\browserstack-automate-selenium-csharp"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-csharp/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md"; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
+$D = "<skills-folder>\browserstack-automate-selenium-csharp"; New-Item -ItemType Directory -Force $D | Out-Null; try { Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/browserstack/agent-skills/main/automate/selenium-csharp/SKILL.md -OutFile "$D\SKILL.md.part" -ErrorAction Stop; Move-Item -Force "$D\SKILL.md.part" "$D\SKILL.md" -ErrorAction Stop; "INSTALLED: $D\SKILL.md" } catch { Remove-Item -ErrorAction SilentlyContinue "$D\SKILL.md.part"; "DOWNLOAD FAILED" }
 Get-Content "<skills-folder>\browserstack-automate-selenium-csharp\SKILL.md" -TotalCount 2; Get-Content "<skills-folder>\browserstack-automate-selenium-csharp\SKILL.md" -Tail 1
 ```
 
@@ -593,10 +602,11 @@ Mark a session yourself:
 ```powershell
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $h = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${env:BROWSERSTACK_USERNAME}:${env:BROWSERSTACK_ACCESS_KEY}")) }
-(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
+(Invoke-RestMethod -Method Put -Headers $h -ContentType "application/json; charset=utf-8" -Body '{"status":"passed","reason":"Marked from the test runner result"}' "https://api.browserstack.com/automate/sessions/<session_hashed_id>.json").automation_session.status
 ```
-For a failure, use the same body as in the bash version; inside PowerShell's single quotes, write a
-`'` in the reason as `''` (not `'\''`).
+For a failure, build the body as in the bash version (one line, plain ASCII with curly quotes as
+straight ones, `\` as `\\`, `"` as `\"`). Then, inside PowerShell's single quotes, write each `'` as
+`''` (not `'\''`).
 
 **Clone into a new folder when `xunit-browserstack` exists (A2):**
 `git clone -b main https://github.com/browserstack/xunit-browserstack.git "xunit-browserstack-$(Get-Date -Format yyyyMMdd-HHmmss)"`
@@ -606,14 +616,14 @@ ignore it yet (use the last line alone in Path B):
 ```powershell
 $BUILD_NAME = "bsk-automate-selenium-csharp-sample-" + (Get-Date -Format yyyyMMdd-HHmmss)
 $f = (Resolve-Path browserstack.yml).Path; $t = [IO.File]::ReadAllText($f) -replace '(?m)^buildName:[^\r\n]*', "buildName: $BUILD_NAME" -replace '(?m)^browserstackLocal:[^\r\n]*', 'browserstackLocal: false'; [IO.File]::WriteAllText($f, $t); "buildName: $BUILD_NAME"
-git check-ignore -q log/sdk-cli.log 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
+git check-ignore -q log/bsk-ignore-check 2>$null; if ($LASTEXITCODE -ne 0) { Add-Content -Path .gitignore -Value "`nlog/" }
 ```
 `[IO.File]` keeps the file's line endings and writes UTF-8 without a byte-order mark, which YAML
 readers need. Note the printed build name for the API check.
 
-**Mask the key before you quote a log:**
+**Mask the key and session tokens before you quote a log:**
 ```powershell
-Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' }
+Get-Content log\sdk-cli.log | ForEach-Object { $_ -replace [regex]::Escape($env:BROWSERSTACK_ACCESS_KEY), '<ACCESS_KEY>' -replace 'eyJ[A-Za-z0-9._-]+', '<TOKEN>' }
 ```
 
 **A private app answers on this machine (Private apps):**
@@ -634,6 +644,7 @@ Two .NET SDK runs on one machine share working files under `%TEMP%\.browserstack
 | `Browser/OS combination not supported` | A retired device or OS version: re-check the catalog (step A3), swap to the closest current one and re-run once |
 | Session fails to start with a connect timeout while parallels are free | Usually transient: re-run once. If it repeats, the network may block `*.browserstack.com` (allow outbound HTTPS) |
 | `dotnet test` finishes with 0 tests run, or runs locally | An outdated `BrowserStack.TestAdapter`: update it to the current release (B2, step 1) |
+| `NETSDK1045: The current .NET SDK does not support targeting .NET <n>` | The SDK is older than one of the project's targets: add `-p:TargetFrameworks=<the version given to -f>` (as in the sample run), or install the newer .NET SDK |
 | `You must install or update .NET to run this application` | The project targets a .NET version that isn't installed: run with `-f <installed version>` |
 | Android: `Unable to maximize window` | `Maximize()` on a real phone: guard it as in B2, step 3 |
 | `No test matches the given testcase filter` at the end of the output | Harmless: the filter is also applied to the solution's other test assemblies. Judge the run by the API |
@@ -649,7 +660,7 @@ A2 to A4.
 
 | Task | Command |
 | --- | --- |
-| Sample build | `git clone -b main https://github.com/browserstack/xunit-browserstack.git && cd xunit-browserstack/XUnit-BrowserStack && dotnet test --filter "Category=sample-test" -f net10.0` |
+| Sample build | `git clone -b main https://github.com/browserstack/xunit-browserstack.git && cd xunit-browserstack/XUnit-BrowserStack && dotnet test --filter "Category=sample-test" -f net10.0 -p:TargetFrameworks=net10.0` |
 | Your tests | `dotnet build <Tests.csproj> && dotnet test <Tests.csproj>` |
 | Current SDK version | `curl -s https://api.nuget.org/v3-flatcontainer/browserstack.testadapter/index.json` (last entry) |
 | Installed runtimes | `dotnet --list-runtimes` |

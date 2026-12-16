@@ -1,6 +1,11 @@
 - **pytest:** `.venv/bin/browserstack-sdk pytest <tests>` (never bare `pytest`).
 - **unittest:** run the suite through pytest, which runs `unittest.TestCase` classes unchanged:
-  `.venv/bin/browserstack-sdk pytest <tests>`. Never `browserstack-sdk python -m unittest`: run that
+  `.venv/bin/browserstack-sdk pytest -o "python_files=test*.py" <tests>`. The `-o` option makes
+  pytest pick up the same files as unittest's discovery (`test*.py`); on its own pytest looks only at
+  `test_*.py` and `*_test.py`. If the project discovers tests with its own pattern (`-p`), use that
+  pattern instead. pytest doesn't use a `load_tests` function: if the suite has one, compare the
+  number of tests pytest collects with the number unittest runs, and tell the user if they differ.
+  Never `browserstack-sdk python -m unittest`: run that
   way, test results don't reach BrowserStack, so the dashboard and the exit code can't be trusted.
 - **behave:** `.venv/bin/browserstack-sdk behave`.
 - **Robot Framework:** `( . .venv/bin/activate && browserstack-sdk robot <tests dir> )`. The SDK runs

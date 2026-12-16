@@ -6,7 +6,8 @@ Note these in a short Assessment block at the top of your plan:
   only that module, and run it from the root with `mvn -pl <module> test` (Gradle:
   `gradle :<module>:browserstackTest`).
 - **Test framework:** JUnit 5 (`org.junit.jupiter`), JUnit 4, TestNG (note any `testng.xml` suites
-  surefire runs through `<suiteXmlFiles>`), Cucumber, Serenity BDD (JUnit 5 with
+  surefire runs through `<suiteXmlFiles>`), Cucumber (note its runner: `cucumber-testng`,
+  `cucumber-junit` for JUnit 4, or `cucumber-junit-platform-engine` for JUnit 5), Serenity BDD (JUnit 5 with
   `SerenityJUnit5Extension`), or none (a plain `main()` run by `exec-maven-plugin`). Selenide,
   JBehave and Gauge have no skill yet (Step 1).
 - **Selenium version:** 4.x is required; 3.x needs the upgrade in B2.

@@ -2,10 +2,15 @@ Note these in a short Assessment block at the top of your plan:
 
 - **Project:** the test `.csproj` (and the solution, if any), its `TargetFramework(s)`, and the test
   framework: NUnit, MSTest or xUnit.
-- **Playwright version:** `Microsoft.Playwright` (and `Microsoft.Playwright.NUnit`, `.MSTest` or `.Xunit`);
-  keep the user's version, except on Windows with Playwright 1.65 or newer (a floating `*`
-  included): propose pinning these packages to 1.64.1 and say why (with 1.65, runs on
-  Windows don't connect and every session times out; macOS runs are fine).
+- **Playwright version:** `Microsoft.Playwright` and its test-framework package (`Microsoft.Playwright.NUnit`,
+  `.MSTest`, `.MSTest.v4`, `.Xunit` or `.Xunit.v3`);
+  keep the user's version, except on Windows with a version newer than 1.64.1 (a floating `*`
+  included): propose pinning these packages to 1.64.1, the newest version this skill was checked
+  with on Windows, and say why (with 1.65, runs on Windows didn't connect and every session timed
+  out; macOS runs were fine). After pinning, run `dotnet build`: if it no longer compiles (the tests
+  use an API newer than 1.64.1), put the user's version back and tell them about the Windows issue
+  instead. If the user keeps the newer version, go on, and pin only if the run fails as in
+  Troubleshooting.
 - **How the browser is created:** a `PageTest`/`BrowserTest` base class, or
   `Playwright.CreateAsync()` with `Chromium`/`Firefox`/`Webkit.LaunchAsync()`, is routed by the SDK
   to the platforms in `browserstack.yml`; confirm on the API after the run. `ExecutablePath`,
