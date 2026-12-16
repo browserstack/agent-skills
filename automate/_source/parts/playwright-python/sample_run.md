@@ -12,7 +12,7 @@ sed -i.bak "s/osVersion: Ventura/osVersion: Sequoia/" browserstack.yml && rm -f 
 
 The `sed` line moves the sample's macOS row (its WebKit row) from Ventura to Sequoia: on Ventura WebKit the
 sample's `to_have_count` check fails every run. List the Playwright pin, this swap and
-the A3 changes in the plan. On Windows use `.venv\Scripts\pip` and `.venv\Scripts\browserstack-sdk`. The SDK
+the A3 changes in the plan. On Windows, see **On Windows**. The SDK
 runs `tests/sample-test.py` (adds a product to the cart on bstackdemo.com and checks the cart) on
 every platform in `browserstack.yml` (desktop Chrome, WebKit and Firefox), in parallel, and the
 test reports its own pass/fail. The browsers run on BrowserStack, so don't run `playwright install`. The SDK's notices "Please

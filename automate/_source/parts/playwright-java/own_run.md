@@ -8,7 +8,7 @@
   with `Tests run: N, Failures: M`, once per platform.
 
 Don't add `-q`. If the output is long, save it to a file and read the `Tests run:` and `BUILD`
-lines. Playwright may download its driver on the first run, and older surefire versions print
-`[ERROR] Surefire is going to kill self fork JVM` (about 30 s); so is a `*** java.lang.instrument
-ASSERTION FAILED ***: "!errorOutstanding"` line under Gradle. All are harmless when the build
-succeeds and the API shows the sessions.
+lines. Playwright may download its driver on the first run, surefire can print
+`[ERROR] Surefire is going to kill self fork JVM` (about 30 s), and Maven or Gradle can print
+`*** java.lang.instrument ASSERTION FAILED ***: "!errorOutstanding"`. All are harmless when the
+build succeeds and the API shows the sessions.

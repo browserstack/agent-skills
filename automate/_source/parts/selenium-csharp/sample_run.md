@@ -1,9 +1,16 @@
-The sample project targets several .NET versions (`net6.0` to `net10.0`), so run it on the newest
-one installed (from `dotnet --list-runtimes`), for example `net10.0`:
+Run one `dotnet test` at a time on a machine: two .NET SDK runs share working files
+(Troubleshooting).
+
+The sample project targets several .NET versions (`net6.0` to `net10.0`). Run it on the newest one
+that both the SDK (`dotnet --version`; SDK 8 targets up to `net8.0`) and an installed runtime
+(`dotnet --list-runtimes`) support, for example `net10.0`, and name it in both places:
 
 ```bash
-dotnet test --filter "Category=sample-test" -f net10.0
+dotnet test --filter "Category=sample-test" -f net10.0 -p:TargetFrameworks=net10.0
 ```
+
+`-p:TargetFrameworks` makes the restore and the build use only that version. With `-f` alone, an SDK
+older than the sample's newest target (for example SDK 8) stops with `NETSDK1045`.
 
 Use `Category=`, not `TestCategory=`: this sample's trait is `Category`, so
 `--filter TestCategory=sample-test` matches no test and 0 tests would run. The BrowserStack SDK (the

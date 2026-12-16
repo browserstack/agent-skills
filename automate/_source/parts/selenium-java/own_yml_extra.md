@@ -1,2 +1,2 @@
-# framework: testng   # Gradle only: testng or junit4 (see B2)
-# testObservability: true   # only for TestNG, Cucumber-TestNG or Serenity; it does nothing for plain JUnit 5
+# framework: junit4   # JUnit 4 (Maven and Gradle): required. Gradle with TestNG: testng. Cucumber on JUnit 4: cucumber-junit4; on JUnit 5: cucumber-junit5 (required). Leave out for JUnit 5, Maven TestNG, Cucumber-TestNG and Serenity
+# testObservability: true   # optional, leave commented unless the user wants Test Reporting; only for TestNG, Cucumber-TestNG or Serenity (nothing for plain JUnit 5)
