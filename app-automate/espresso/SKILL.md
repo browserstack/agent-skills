@@ -82,7 +82,9 @@ with one REST call. Nothing in the user's project changes unless the approved pl
   the user to paste the access key into the chat, never print it, never write it into a file, and
   never pass it as a command-line argument. API calls below hand it to `curl` as a config read
   from `<(printf ...)`: `printf` is a shell builtin, so the key never shows in the process list
-  (this needs bash or zsh). Write commands with the variable names, as below.
+  (this needs bash or zsh). The build call's JSON body goes to `curl` the same way, on standard
+  input from `printf` (`--data-binary @-`), so values in it never show in the process list either.
+  Keep it that way: never move the body into `curl -d`. Write commands with the variable names, as below.
 - **Nothing happens before the plan is approved** (see Plan and approval). After approval, do only
   what the plan listed; anything new goes back to the user as a question.
 - **Never change test logic.** The sample build uses BrowserStack's published sample APKs as they
@@ -95,6 +97,10 @@ with one REST call. Nothing in the user's project changes unless the approved pl
   last use) and records a session video, screenshots and device logs there. With
   `networkLogs: true` it also captures the app's network traffic. Say this in your plan, and for an
   app that handles sensitive data, offer to turn `networkLogs` off.
+- **Values sent with the build are visible on the account:** BrowserStack shows the `instrumentationOptions`
+  values in the session's input capabilities, to anyone on the account, on the dashboard and through the
+  API. If the instrumentation options include credentials or tokens, say so in the plan and suggest test-only
+  credentials. Never print the values yourself, only their names.
 
 ## Plan and approval (before you change anything)
 
@@ -200,10 +206,7 @@ Keep the `bsk-` prefix in the build name: it marks builds started by a skill, an
 plan. Use the devices you checked against the catalog:
 ```bash
 BUILD_NAME="bsk-app-automate-espresso-sample-$(date +%Y%m%d-%H%M%S)"
-curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") \
-  -X POST "https://api-cloud.browserstack.com/app-automate/espresso/v2/build" \
-  -H "Content-Type: application/json" \
-  -d "{
+printf '%s' "{
     \"app\": \"<app_url>\",
     \"testSuite\": \"<test_suite_url>\",
     \"project\": \"BrowserStack Samples\",
@@ -212,7 +215,9 @@ curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_A
     \"class\": [\"com.sample.browserstack.samplecalculator.EnsureRandomTests\", \"com.sample.browserstack.samplecalculator.ExampleInstrumentedTest\"],
     \"deviceLogs\": true,
     \"networkLogs\": true
-  }"
+  }" | curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") \
+  -X POST "https://api-cloud.browserstack.com/app-automate/espresso/v2/build" \
+  -H "Content-Type: application/json" --data-binary @-
 ```
 Take `build_id` from the response (`{"message":"Success","build_id":"..."}`). Any other response
 is an error: report it verbatim and stop.
@@ -303,10 +308,7 @@ Take `app_url` and `test_suite_url` from the responses.
 **Start the build** (as approved). Keep the `bsk-` prefix in the build name:
 ```bash
 BUILD_NAME="bsk-app-automate-espresso-$(date +%Y%m%d-%H%M%S)"
-curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") \
-  -X POST "https://api-cloud.browserstack.com/app-automate/espresso/v2/build" \
-  -H "Content-Type: application/json" \
-  -d "{
+printf '%s' "{
     \"app\": \"<app_url>\",
     \"testSuite\": \"<test_suite_url>\",
     \"project\": \"<project name>\",
@@ -314,7 +316,9 @@ curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_A
     \"devices\": [\"Samsung Galaxy S23-13.0\"],
     \"deviceLogs\": true,
     \"networkLogs\": true
-  }"
+  }" | curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") \
+  -X POST "https://api-cloud.browserstack.com/app-automate/espresso/v2/build" \
+  -H "Content-Type: application/json" --data-binary @-
 ```
 Add the options from B1 that the plan lists. Take `build_id` from the response.
 
@@ -342,14 +346,18 @@ Don't apply the fix or re-run until the user approves it.
 
 Don't report a result until the build has finished. Check the build's status every 15 seconds
 while it is `running` or `queued` (each run of this command waits up to 90 seconds; run it again
-if the build is still going; sample builds take 2 to 5 minutes):
+if the build is still going; sample builds take 2 to 5 minutes). `unknown` means the API didn't
+answer with the build (for example a 401, 429 or server error): the loop keeps checking. If every
+line says `unknown`, run the status call alone, report its response, and don't report a result:
 ```bash
 BUILD_ID="<build_id>"
 for i in 1 2 3 4 5 6; do
   ST=$(curl -s -K <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "https://api-cloud.browserstack.com/app-automate/espresso/v2/builds/${BUILD_ID}" \
-    | python3 -c "import sys,json; print(json.load(sys.stdin).get('status','unknown'))")
+    | python3 -c "import sys,json
+try: print(json.load(sys.stdin).get('status') or 'unknown')
+except Exception: print('unknown')")
   echo "build status: $ST"
-  case "$ST" in running|queued) sleep 15;; *) break;; esac
+  case "$ST" in running|queued|unknown) sleep 15;; *) break;; esac
 done
 ```
 
